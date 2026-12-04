@@ -26,6 +26,8 @@ User = get_user_model()
 
 ACCESS_TYP = "access"
 PENDING_TYP = "pending_verification"
+PASSWORD_RESET_TYP = "password_reset"
+PASSWORD_RESET_VERIFIED_TYP = "password_reset_verified"
 ALGORITHM = "HS256"
 
 
@@ -69,20 +71,30 @@ def issue_access_token(user) -> str:
     return jwt.encode(payload, _signing_key(), algorithm=ALGORITHM)
 
 
-def issue_pending_token(user) -> str:
-    """Short-lived token proving password was correct for an unverified account.
-
-    Does not grant API access beyond future native verify endpoints.
-    """
+def _issue_typed_token(user, *, typ: str, ttl_seconds: int | None = None) -> str:
     now = timezone.now()
+    ttl = ttl_seconds if ttl_seconds is not None else pending_ttl_seconds()
     payload = {
         "sub": str(user.pk),
-        "typ": PENDING_TYP,
+        "typ": typ,
         "jti": str(uuid.uuid4()),
         "iat": int(now.timestamp()),
-        "exp": int((now + timedelta(seconds=pending_ttl_seconds())).timestamp()),
+        "exp": int((now + timedelta(seconds=ttl)).timestamp()),
     }
     return jwt.encode(payload, _signing_key(), algorithm=ALGORITHM)
+
+
+def issue_pending_token(user) -> str:
+    """Short-lived token for unverified signup / login-pending OTP flows."""
+    return _issue_typed_token(user, typ=PENDING_TYP)
+
+
+def issue_password_reset_token(user) -> str:
+    return _issue_typed_token(user, typ=PASSWORD_RESET_TYP)
+
+
+def issue_password_reset_verified_token(user) -> str:
+    return _issue_typed_token(user, typ=PASSWORD_RESET_VERIFIED_TYP)
 
 
 def decode_token(token: str, *, expected_typ: str) -> dict[str, Any]:
@@ -97,13 +109,34 @@ def decode_token(token: str, *, expected_typ: str) -> dict[str, Any]:
     return payload
 
 
-def user_from_access_token(token: str):
-    payload = decode_token(token, expected_typ=ACCESS_TYP)
+def user_from_typed_token(
+    token: str,
+    *,
+    expected_typ: str,
+    require_active: bool | None = None,
+):
+    """Resolve user from a typed JWT. require_active: True/False/None=any."""
+    payload = decode_token(token, expected_typ=expected_typ)
     user_id = payload.get("sub")
-    user = User.objects.filter(pk=user_id, is_active=True).first()
+    qs = User.objects.filter(pk=user_id)
+    if require_active is True:
+        qs = qs.filter(is_active=True)
+    elif require_active is False:
+        qs = qs.filter(is_active=False)
+    user = qs.first()
     if user is None:
-        raise jwt.InvalidTokenError("user inactive or missing")
+        raise jwt.InvalidTokenError("user missing or wrong activation state")
     return user, payload
+
+
+def user_from_access_token(token: str):
+    return user_from_typed_token(token, expected_typ=ACCESS_TYP, require_active=True)
+
+
+def user_from_pending_token(token: str):
+    return user_from_typed_token(
+        token, expected_typ=PENDING_TYP, require_active=False
+    )
 
 
 @dataclass

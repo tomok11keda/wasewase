@@ -912,6 +912,46 @@ urlpatterns = [
         native_auth_api_views.api_v1_native_auth_me,
         name="api_v1_native_auth_me",
     ),
+    path(
+        "api/v1/native/auth/signup/",
+        native_auth_api_views.api_v1_native_auth_signup,
+        name="api_v1_native_auth_signup",
+    ),
+    path(
+        "api/v1/native/auth/verify/",
+        native_auth_api_views.api_v1_native_auth_verify,
+        name="api_v1_native_auth_verify",
+    ),
+    path(
+        "api/v1/native/auth/verify/resend/",
+        native_auth_api_views.api_v1_native_auth_verify_resend,
+        name="api_v1_native_auth_verify_resend",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/",
+        native_auth_api_views.api_v1_native_auth_password_reset,
+        name="api_v1_native_auth_password_reset",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/verify/",
+        native_auth_api_views.api_v1_native_auth_password_reset_verify,
+        name="api_v1_native_auth_password_reset_verify",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/resend/",
+        native_auth_api_views.api_v1_native_auth_password_reset_resend,
+        name="api_v1_native_auth_password_reset_resend",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/set/",
+        native_auth_api_views.api_v1_native_auth_password_reset_set,
+        name="api_v1_native_auth_password_reset_set",
+    ),
+    path(
+        "api/v1/native/auth/switch-profile/",
+        native_auth_api_views.api_v1_native_auth_switch_profile,
+        name="api_v1_native_auth_switch_profile",
+    ),
     path("app/", spa_views.spa_app, name="spa_app"),
     path("app/<path:rest>", spa_views.spa_app, name="spa_app_path"),
     path("", _home, name="home"),

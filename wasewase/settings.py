@@ -279,8 +279,12 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    # Bearer present + flag ON → skip CSRF for cookie-less native clients only.
+    'app.native_bearer_middleware.NativeBearerCsrfExemptMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Attach request.user from access JWT when session is anonymous.
+    'app.native_bearer_middleware.NativeBearerAuthenticationMiddleware',
     'app.middleware.LastSeenMiddleware',
     'app.middleware.BrowseModeGateMiddleware',
     # Convert /api/v1/* login redirects (gate + @login_required) to JSON 401

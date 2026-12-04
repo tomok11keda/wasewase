@@ -64,3 +64,75 @@ def api_v1_native_auth_logout(request: HttpRequest) -> JsonResponse:
 def api_v1_native_auth_me(request: HttpRequest) -> JsonResponse:
     payload, status = svc.native_me(request)
     return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_signup(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.signup attempt")
+    payload, status = svc.native_signup(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_verify(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.verify_otp attempt")
+    payload, status = svc.native_verify_signup(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_verify_resend(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.verify_otp_resend")
+    payload, status = svc.native_verify_resend(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_password_reset(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.password_reset_request")
+    payload, status = svc.native_password_reset_request(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_password_reset_verify(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.password_reset_verify")
+    payload, status = svc.native_password_reset_verify(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_password_reset_resend(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.password_reset_resend")
+    payload, status = svc.native_password_reset_resend(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_password_reset_set(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.password_reset_set")
+    payload, status = svc.native_password_reset_set(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_switch_profile(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.switch_profile")
+    payload, status = svc.native_switch_profile(request, data)
+    return _json(payload, status)
