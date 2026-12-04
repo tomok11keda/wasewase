@@ -59,6 +59,10 @@ function RootLayoutNav() {
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
+            name="login"
+            options={{ title: 'ログイン', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="modal"
             options={{ presentation: 'modal', title: 'WaseWase 2.0' }}
           />
