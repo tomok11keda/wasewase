@@ -18,9 +18,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     process.env.EAS_BUILD_PROFILE !== 'production' &&
     process.env.EXPO_PUBLIC_CHANNEL !== 'production';
 
-  // Local HTTP to Django is only for development builds. Production profile
-  // must not enable arbitrary loads — NSAllowsLocalNetworking is sufficient
-  // for LAN/loopback without disabling ATS globally.
+  // Local HTTP to Django is only for custom development builds (.rn).
+  // Expo Go ignores custom ATS/bundle ID; do not enable NSAllowsArbitraryLoads.
   const iosInfoPlist: Record<string, unknown> = {
     NSLocalNetworkUsageDescription:
       'わせわせ開発ビルドが、同じWi-Fi上のローカル Django サーバに接続します。',
@@ -29,6 +28,23 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       NSAllowsLocalNetworking: true,
     },
   };
+
+  // expo-dev-client is for custom native builds. Expo Go preview uses
+  // `npx expo start --go` / `npm run start:go` and does not need the plugin
+  // active in that session — keep the plugin for EAS development profiles.
+  const plugins: ExpoConfig['plugins'] = [
+    'expo-router',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/images/splash-icon.png',
+        resizeMode: 'contain',
+        backgroundColor: '#891E2B',
+      },
+    ],
+    'expo-secure-store',
+    'expo-dev-client',
+  ];
 
   return {
     ...config,
@@ -59,19 +75,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       output: 'server',
       favicon: './assets/images/favicon.png',
     },
-    plugins: [
-      'expo-router',
-      [
-        'expo-splash-screen',
-        {
-          image: './assets/images/splash-icon.png',
-          resizeMode: 'contain',
-          backgroundColor: '#891E2B',
-        },
-      ],
-      'expo-secure-store',
-      'expo-dev-client',
-    ],
+    plugins,
     experiments: {
       typedRoutes: true,
     },

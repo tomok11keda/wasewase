@@ -36,4 +36,12 @@ test('dev diagnostics and local django helper exist', () => {
   assert.match(read('app/(tabs)/index.tsx'), /DevDiagnostics/);
 });
 
+test('expo go mock scripts force --go and keep live network off', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.match(pkg.scripts['start:go'] || '', /expo start --go/);
+  assert.match(pkg.scripts['start:go'] || '', /EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=true/);
+  assert.match(pkg.scripts['start:go'] || '', /EXPO_PUBLIC_ALLOW_LIVE_NETWORK=false/);
+  assert.match(pkg.scripts['start:go:tunnel'] || '', /--tunnel/);
+});
+
 console.log('iphone prep verify OK');
