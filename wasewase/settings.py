@@ -279,11 +279,12 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
-    # Bearer present + flag ON → skip CSRF for cookie-less native clients only.
+    # Cookie-less + cryptographically valid access JWT only → CSRF skip.
+    # Session-cookie requests never skip CSRF via Bearer (see security matrix tests).
     'app.native_bearer_middleware.NativeBearerCsrfExemptMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
-    # Attach request.user from access JWT when session is anonymous.
+    # Attach request.user from access JWT when session is anonymous (session wins).
     'app.native_bearer_middleware.NativeBearerAuthenticationMiddleware',
     'app.middleware.LastSeenMiddleware',
     'app.middleware.BrowseModeGateMiddleware',
