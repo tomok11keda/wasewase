@@ -34,7 +34,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/verify_scaffold.mjs scripts/verify_auth.mjs"
+    "test": "node --test scripts/verify_scaffold.mjs scripts/verify_auth.mjs scripts/verify_timeline.mjs"
   },
   "private": true
 }

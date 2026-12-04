@@ -23,19 +23,26 @@ test('five tab routes exist', () => {
   assert.equal(existsSync(join(root, 'app/(tabs)/two.tsx')), false);
 });
 
-test('live network stays disabled in api config', () => {
+test('live network stays disabled in api config defaults', () => {
   const src = read('src/api/config.ts');
-  assert.match(src, /allowLiveNetwork:\s*false/);
+  assert.match(src, /EXPO_PUBLIC_ALLOW_LIVE_NETWORK/);
+  assert.match(src, /envFlag\('EXPO_PUBLIC_ALLOW_LIVE_NETWORK',\s*false\)/);
   assert.match(src, /authMode:\s*'token'/);
-  assert.match(src, /useNativeAuthMock:\s*true/);
+  assert.match(src, /envFlag\('EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK',\s*true\)/);
+  assert.match(src, /wasewase\.onrender\.com/);
 });
 
-test('home and discover use mock repositories', () => {
-  assert.match(read('app/(tabs)/index.tsx'), /fetchHomeTimeline/);
-  assert.match(read('app/(tabs)/index.tsx'), /FlashList/);
+test('home uses infinite FlashList timeline', () => {
+  const home = read('app/(tabs)/index.tsx');
+  assert.match(home, /fetchHomeTimeline/);
+  assert.match(home, /FlashList/);
+  assert.match(home, /useInfiniteQuery/);
+  assert.match(home, /dedupeTimelinePosts/);
+  assert.match(read('app/(tabs)/_layout.tsx'), /freezeOnBlur:\s*true/);
   assert.match(read('app/(tabs)/discover.tsx'), /fetchMockDiscover/);
-  assert.match(read('src/mocks/homeFeed.ts'), /モック/);
   assert.ok(existsSync(join(root, 'src/api/timeline.ts')));
+  assert.ok(existsSync(join(root, 'src/api/timelineTypes.ts')));
+  assert.ok(existsSync(join(root, 'components/FeedSkeleton.tsx')));
 });
 
 test('query provider and secure storage seams exist', () => {
