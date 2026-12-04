@@ -307,9 +307,36 @@ class NativeBearerTimelineTests(TestCase):
         self.assertEqual(res.status_code, 403)
         self.assertEqual(res.json()["error"], "csrf_failed")
 
+    def test_fake_bearer_does_not_skip_csrf_for_session_client(self):
+        """Critical: junk Authorization must not disable CSRF when session cookie exists."""
+        spa = Client(REMOTE_ADDR="198.51.100.45", enforce_csrf_checks=True)
+        spa.get("/api/v1/auth/csrf/")
+        csrf = spa.cookies.get("csrftoken")
+        self.assertIsNotNone(csrf)
+        login = spa.post(
+            "/api/v1/auth/login/",
+            data=json.dumps(
+                {"email": "tl-native@waseda.jp", "password": "pass-12345"}
+            ),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=csrf.value,
+        )
+        self.assertEqual(login.status_code, 200)
+        # Rotate cookie may refresh csrftoken
+        spa.get("/api/v1/auth/csrf/")
+        csrf = spa.cookies.get("csrftoken")
+        res = spa.post(
+            f"/api/v1/timeline/{self.other_post.pk}/like/",
+            content_type="application/json",
+            data="{}",
+            HTTP_AUTHORIZATION="Bearer totally-invalid",
+        )
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(res.json()["error"], "csrf_failed")
+
 
 @override_settings(**NATIVE_SETTINGS)
 class MigrationGraphSmokeTests(TestCase):
     def test_native_refresh_table_exists(self):
-        # Applied via test runner migrations including 0082/0083 merge.
+        # Applied via test runner migrations (0082_native_refresh_token only).
         self.assertEqual(NativeRefreshToken.objects.count(), 0)
