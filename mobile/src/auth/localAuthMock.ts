@@ -11,7 +11,19 @@ type StoredRefresh = {
   revoked: boolean;
 };
 
-const USERS = [
+type MockUser = {
+  id: number;
+  email: string;
+  password: string;
+  active: boolean;
+  display_name: string;
+  username: string;
+  /** Fixed OTP for local mock only. */
+  otp?: string;
+  identityId?: number;
+};
+
+const USERS: MockUser[] = [
   {
     id: 1,
     email: 'demo@waseda.jp',
@@ -19,6 +31,7 @@ const USERS = [
     active: true,
     display_name: 'デモ太郎',
     username: 'demo_taro',
+    identityId: 1,
   },
   {
     id: 2,
@@ -27,8 +40,20 @@ const USERS = [
     active: false,
     display_name: '未認証',
     username: 'pending_user',
+    otp: '123456',
+    identityId: 2,
   },
-] as const;
+  {
+    id: 3,
+    email: '',
+    password: '',
+    active: true,
+    display_name: 'サブ垢',
+    username: 'demo_alt',
+    identityId: 1,
+  },
+];
+let nextUserId = 10;
 
 const refreshStore = new Map<string, StoredRefresh>();
 let accessSeq = 0;
@@ -89,7 +114,12 @@ export function resetLocalAuthMock(): void {
 
 export type MockResult = {
   status: number;
-  body: TokenPairResponse | AuthErrorBody | { ok: true; me: MePayload } | { ok: true };
+  body:
+    | TokenPairResponse
+    | AuthErrorBody
+    | { ok: true; me: MePayload }
+    | { ok: true }
+    | Record<string, unknown>;
 };
 
 export function handleLocalNativeAuth(
@@ -216,6 +246,261 @@ export function handleLocalNativeAuth(
       };
     }
     return { status: 200, body: { ok: true, me: meFor(userId) } };
+  }
+
+  if (normalized === '/api/v1/native/auth/signup/' && method === 'POST') {
+    const email = String(body?.email ?? '')
+      .trim()
+      .toLowerCase();
+    const password1 = String(body?.password1 ?? '');
+    const password2 = String(body?.password2 ?? '');
+    if (!email.endsWith('@waseda.jp') || password1 !== password2 || !password1) {
+      return {
+        status: 400,
+        body: {
+          ok: false,
+          error: 'validation',
+          message: '入力内容を確認してください。',
+        },
+      };
+    }
+    const existing = USERS.find((u) => u.email === email);
+    if (existing?.active) {
+      return {
+        status: 400,
+        body: {
+          ok: false,
+          error: 'validation',
+          message: 'このメールアドレスはすでに登録されています。',
+        },
+      };
+    }
+    const user =
+      existing ??
+      (() => {
+        const created: MockUser = {
+          id: nextUserId++,
+          email,
+          password: password1,
+          active: false,
+          display_name: email.split('@')[0] || 'user',
+          username: `u${Date.now()}`,
+          otp: '123456',
+          identityId: nextUserId,
+        };
+        USERS.push(created);
+        return created;
+      })();
+    user.password = password1;
+    user.active = false;
+    user.otp = '123456';
+    return {
+      status: 201,
+      body: {
+        ok: true,
+        pending_token: `pending-${user.id}`,
+        masked_email: user.email,
+        message: 'モック: 認証コードは 123456 です。',
+      },
+    };
+  }
+
+  if (normalized === '/api/v1/native/auth/verify/' && method === 'POST') {
+    const pending = String(body?.pending_token ?? '');
+    const code = String(body?.code ?? '');
+    const m = /^pending-(\d+)$/.exec(pending);
+    if (!m) {
+      return {
+        status: 401,
+        body: {
+          ok: false,
+          error: 'invalid_pending_token',
+          message: '認証セッションが無効です。',
+        },
+      };
+    }
+    const user = USERS.find((u) => u.id === Number(m[1]));
+    if (!user || user.active) {
+      return {
+        status: 400,
+        body: { ok: false, error: 'no_pending', message: '新規登録からやり直してください。' },
+      };
+    }
+    if (code !== (user.otp || '123456')) {
+      return {
+        status: 400,
+        body: {
+          ok: false,
+          error: 'invalid_code',
+          message: '認証コードが正しくありません。',
+        },
+      };
+    }
+    user.active = true;
+    return { status: 200, body: issuePair(user.id) };
+  }
+
+  if (normalized === '/api/v1/native/auth/verify/resend/' && method === 'POST') {
+    const pending = String(body?.pending_token ?? '');
+    const m = /^pending-(\d+)$/.exec(pending);
+    if (!m) {
+      return {
+        status: 401,
+        body: {
+          ok: false,
+          error: 'invalid_pending_token',
+          message: '認証セッションが無効です。',
+        },
+      };
+    }
+    const user = USERS.find((u) => u.id === Number(m[1]));
+    if (!user || user.active) {
+      return {
+        status: 400,
+        body: { ok: false, error: 'no_pending', message: '新規登録からやり直してください。' },
+      };
+    }
+    user.otp = '123456';
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        pending_token: `pending-${user.id}`,
+        masked_email: user.email,
+        message: '認証コードを再送信しました。',
+      },
+    };
+  }
+
+  if (normalized === '/api/v1/native/auth/password-reset/' && method === 'POST') {
+    const email = String(body?.email ?? '')
+      .trim()
+      .toLowerCase();
+    const user = USERS.find((u) => u.email === email && u.active);
+    if (!user) {
+      return {
+        status: 400,
+        body: {
+          ok: false,
+          error: 'not_found',
+          message: 'このメールアドレスは登録されていません。',
+        },
+      };
+    }
+    user.otp = '654321';
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        reset_token: `reset-${user.id}`,
+        masked_email: user.email,
+        message: 'モック: 確認コードは 654321 です。',
+      },
+    };
+  }
+
+  if (
+    normalized === '/api/v1/native/auth/password-reset/verify/' &&
+    method === 'POST'
+  ) {
+    const reset = String(body?.reset_token ?? '');
+    const code = String(body?.code ?? '');
+    const m = /^reset-(\d+)$/.exec(reset);
+    if (!m) {
+      return {
+        status: 401,
+        body: {
+          ok: false,
+          error: 'invalid_reset_token',
+          message: '再設定セッションが無効です。',
+        },
+      };
+    }
+    const user = USERS.find((u) => u.id === Number(m[1]) && u.active);
+    if (!user || code !== (user.otp || '654321')) {
+      return {
+        status: 400,
+        body: {
+          ok: false,
+          error: 'invalid_code',
+          message: '確認コードが正しくありません。',
+        },
+      };
+    }
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        reset_verified_token: `reset-verified-${user.id}`,
+        message: '確認コードが正しいことを確認しました。',
+      },
+    };
+  }
+
+  if (
+    normalized === '/api/v1/native/auth/password-reset/set/' &&
+    method === 'POST'
+  ) {
+    const token = String(body?.reset_verified_token ?? '');
+    const password1 = String(body?.password1 ?? '');
+    const password2 = String(body?.password2 ?? '');
+    const m = /^reset-verified-(\d+)$/.exec(token);
+    if (!m || password1 !== password2 || !password1) {
+      return {
+        status: 400,
+        body: {
+          ok: false,
+          error: 'not_verified',
+          message: '確認コードの入力からやり直してください。',
+        },
+      };
+    }
+    const user = USERS.find((u) => u.id === Number(m[1]));
+    if (!user) {
+      return {
+        status: 400,
+        body: { ok: false, error: 'not_verified', message: '再設定に失敗しました。' },
+      };
+    }
+    user.password = password1;
+    for (const [key, val] of refreshStore) {
+      if (val.userId === user.id) {
+        refreshStore.set(key, { ...val, revoked: true });
+      }
+    }
+    return {
+      status: 200,
+      body: {
+        ok: true,
+        message: 'パスワードを再設定しました。新しいパスワードでログインしてください。',
+      },
+    };
+  }
+
+  if (normalized === '/api/v1/native/auth/switch-profile/' && method === 'POST') {
+    const bearer = authorization?.replace(/^Bearer\s+/i, '').trim();
+    const actorId = bearer ? parseAccess(bearer) : null;
+    const actor = actorId != null ? USERS.find((u) => u.id === actorId) : null;
+    const targetId = Number(body?.user_id);
+    const target = USERS.find((u) => u.id === targetId && u.active);
+    if (!actor || !target) {
+      return {
+        status: 401,
+        body: { ok: false, error: 'not_authenticated', message: '認証が必要です。' },
+      };
+    }
+    if (actor.identityId !== target.identityId) {
+      return {
+        status: 403,
+        body: { ok: false, error: 'forbidden', message: '切り替えできません。' },
+      };
+    }
+    const raw = String(body?.refresh_token ?? '');
+    if (raw && refreshStore.has(raw)) {
+      const row = refreshStore.get(raw)!;
+      refreshStore.set(raw, { ...row, revoked: true });
+    }
+    return { status: 200, body: issuePair(target.id) };
   }
 
   return {

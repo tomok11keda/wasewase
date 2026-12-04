@@ -143,4 +143,16 @@ test('secure storage keys reserved for tokens', () => {
   assert.match(src, /refreshToken/);
 });
 
+test('authApi exposes signup verify reset switch', () => {
+  const src = read('src/auth/authApi.ts');
+  for (const name of [
+    'signup',
+    'verifySignup',
+    'requestPasswordReset',
+    'switchLinkedProfile',
+  ]) {
+    assert.match(src, new RegExp(`export async function ${name}`));
+  }
+});
+
 console.log('auth verify OK');

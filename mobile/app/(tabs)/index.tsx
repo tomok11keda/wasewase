@@ -13,14 +13,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedPostCard } from '@/components/FeedPostCard';
 import { brand, spacing, typography } from '@/constants/theme';
 import { useAuth } from '@/src/auth/AuthProvider';
-import { fetchMockHomeFeed } from '@/src/mocks/repositories';
+import { fetchHomeTimeline } from '@/src/api/timeline';
 import type { MockFeedPost } from '@/src/mocks/types';
 
 export default function HomeScreen() {
   const { status, me, logout } = useAuth();
   const feedQuery = useQuery({
-    queryKey: ['mock', 'home-feed'],
-    queryFn: fetchMockHomeFeed,
+    queryKey: ['home-timeline', status, me?.user?.id ?? null],
+    queryFn: async () => {
+      const res = await fetchHomeTimeline({ feed: 'all' });
+      return res.posts;
+    },
   });
 
   const authLabel =
