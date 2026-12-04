@@ -1,28 +1,36 @@
 /**
  * API configuration for the native client.
  *
- * Phase 1: token authMode with in-process native auth mock.
- * Live Django remains blocked (allowLiveNetwork=false) until a local/test
- * server is explicitly enabled. Production SPA/Capacitor is untouched.
+ * Defaults stay production-safe (mock + no live network).
+ * Local/test Django only via EXPO_PUBLIC_* overrides — production hosts blocked.
  */
 
 export type AuthMode = 'mock' | 'session_cookie_jar' | 'token';
 
+function envFlag(name: string, fallback: boolean): boolean {
+  const raw = process.env[name];
+  if (raw == null || raw === '') return fallback;
+  return ['1', 'true', 'yes', 'on'].includes(String(raw).toLowerCase());
+}
+
+const apiBaseUrl =
+  process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || 'http://127.0.0.1:8000';
+
 export const apiConfig = {
-  /** Django origin for future live calls. Unused while allowLiveNetwork=false. */
-  apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://127.0.0.1:8000',
-  /** Keep `/api/v1` parity with the SPA. */
+  apiBaseUrl,
   apiPrefix: '/api/v1',
-  /** Native JWT path (see backend /api/v1/native/auth/*). */
   authMode: 'token' as AuthMode,
   /**
-   * Must stay false against production. Local/test Django may flip this
-   * only when EXPO_PUBLIC_ALLOW_LIVE_NETWORK=true AND a non-production host.
+   * Live HTTP. Default false. Enable only with EXPO_PUBLIC_ALLOW_LIVE_NETWORK=true
+   * against loopback/local test hosts.
    */
-  allowLiveNetwork: false,
-  /** Route native auth endpoints through in-process mock (no network). */
-  useNativeAuthMock: true,
-} as const;
+  allowLiveNetwork: envFlag('EXPO_PUBLIC_ALLOW_LIVE_NETWORK', false),
+  /**
+   * In-process native auth + paginated timeline mock when true.
+   * Set EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=false for local Django JWT.
+   */
+  useNativeAuthMock: envFlag('EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK', true),
+};
 
 export function assertLiveNetworkAllowed(host: string): void {
   if (!apiConfig.allowLiveNetwork) {
@@ -30,8 +38,19 @@ export function assertLiveNetworkAllowed(host: string): void {
       'Live network is disabled. Keep allowLiveNetwork=false for production safety.'
     );
   }
-  const blocked = ['wasewase.onrender.com', 'wasewase.com'];
-  if (blocked.some((b) => host.includes(b))) {
-    throw new Error('Refusing live network calls to production hosts in this phase.');
+  const normalized = host.toLowerCase();
+  const blocked = ['wasewase.onrender.com', 'wasewase.com', 'www.wasewase.com'];
+  if (blocked.some((b) => normalized.includes(b))) {
+    throw new Error('Refusing live network calls to production hosts.');
+  }
+  const allowedLoopback =
+    normalized.startsWith('127.0.0.1') ||
+    normalized.startsWith('localhost') ||
+    normalized.startsWith('10.') ||
+    normalized.startsWith('192.168.');
+  if (!allowedLoopback) {
+    throw new Error(
+      `Host ${host} is not an approved local/test target for this phase.`
+    );
   }
 }
