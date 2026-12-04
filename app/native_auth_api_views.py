@@ -1,0 +1,66 @@
+"""Native JWT auth JSON endpoints (Expo). CSRF-exempt; Bearer-based.
+
+Gated by WASE_NATIVE_JWT_AUTH_ENABLED (default False). SPA session auth
+routes under /api/v1/auth/* are unchanged.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+
+from django.http import HttpRequest, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_GET, require_POST
+
+from . import native_auth_api_services as svc
+
+logger = logging.getLogger(__name__)
+
+
+def _parse_json(request: HttpRequest) -> dict:
+    if request.content_type and "application/json" in request.content_type:
+        try:
+            return json.loads(request.body.decode("utf-8") or "{}")
+        except json.JSONDecodeError:
+            return {}
+    return {k: request.POST.get(k) for k in request.POST.keys()}
+
+
+def _json(payload: dict, status: int = 200) -> JsonResponse:
+    return JsonResponse(payload, status=status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_login(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    # Never log email/password/tokens
+    logger.info("native_auth.login attempt")
+    payload, status = svc.native_login(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_refresh(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.refresh")
+    payload, status = svc.native_refresh(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_auth_logout(request: HttpRequest) -> JsonResponse:
+    data = _parse_json(request)
+    logger.info("native_auth.logout")
+    payload, status = svc.native_logout(request, data)
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_GET
+def api_v1_native_auth_me(request: HttpRequest) -> JsonResponse:
+    payload, status = svc.native_me(request)
+    return _json(payload, status)

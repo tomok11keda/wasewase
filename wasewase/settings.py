@@ -622,3 +622,15 @@ _PUSH_FLAG = _env("PUSH_NOTIFICATIONS_ENABLED").lower() in ("1", "true", "yes", 
 PUSH_NOTIFICATIONS_ENABLED = _PUSH_FLAG and bool(
     FIREBASE_CREDENTIALS_JSON or FIREBASE_CREDENTIALS_PATH
 )
+
+# ---------------------------------------------------------------------------
+# Native (Expo) JWT auth — disabled by default. SPA session auth unchanged.
+# Production must set WASE_JWT_SIGNING_KEY independently of SECRET_KEY.
+# ---------------------------------------------------------------------------
+WASE_NATIVE_JWT_AUTH_ENABLED = env.bool("WASE_NATIVE_JWT_AUTH_ENABLED", default=False)
+WASE_JWT_SIGNING_KEY = _env("WASE_JWT_SIGNING_KEY")
+WASE_JWT_ACCESS_TTL_SECONDS = env.int("WASE_JWT_ACCESS_TTL_SECONDS", default=900)
+WASE_JWT_REFRESH_TTL_SECONDS = env.int(
+    "WASE_JWT_REFRESH_TTL_SECONDS", default=60 * 60 * 24 * 30
+)
+WASE_JWT_PENDING_TTL_SECONDS = env.int("WASE_JWT_PENDING_TTL_SECONDS", default=900)
