@@ -13,3 +13,7 @@ frontend/node_modules/
 
 # Firebase iOS config (local only — public repo)
 GoogleService-Info.plist
+
+# Expo
+.expo/
+mobile/.expo/
