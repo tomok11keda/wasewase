@@ -23,6 +23,7 @@ import {
 } from '@/src/api/timeline';
 import type { TimelinePost } from '@/src/api/timelineTypes';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { DevDiagnostics } from '@/src/dev/DevDiagnostics';
 
 export default function HomeScreen() {
   const { status, me, logout } = useAuth();
@@ -159,6 +160,11 @@ export default function HomeScreen() {
         </View>
       </View>
       {body}
+      <DevDiagnostics
+        requestCount={requestCountRef.current}
+        postCount={posts.length}
+        authStatus={status}
+      />
     </SafeAreaView>
   );
 }
