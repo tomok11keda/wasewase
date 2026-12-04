@@ -53,10 +53,10 @@ test('query provider and secure storage seams exist', () => {
 });
 
 test('app identity uses rn suffix to avoid Capacitor collision', () => {
-  const app = JSON.parse(read('app.json'));
-  assert.equal(app.expo.ios.bundleIdentifier, 'com.wasewase.app.rn');
-  assert.equal(app.expo.android.package, 'com.wasewase.app.rn');
-  assert.equal(app.expo.scheme, 'wasewase');
+  const cfg = read('app.config.ts');
+  assert.match(cfg, /bundleIdentifier:\s*'com\.wasewase\.app\.rn'/);
+  assert.match(cfg, /package:\s*'com\.wasewase\.app\.rn'/);
+  assert.match(cfg, /scheme:\s*'wasewase-dev'/);
 });
 
 console.log('scaffold verify OK');
