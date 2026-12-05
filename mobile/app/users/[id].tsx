@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   StyleSheet,
   Text,
@@ -18,6 +19,7 @@ import { startDm } from '@/src/api/dm';
 import {
   fetchProfile,
   fetchProfilePosts,
+  toggleBlock,
   toggleFollow,
 } from '@/src/api/profile';
 import { queryKeys } from '@/src/api/queryKeys';
@@ -54,6 +56,25 @@ export default function ProfileScreen() {
 
   const profile = profileQuery.data;
   const posts = postsQuery.data ?? [];
+
+  const blockMutation = useMutation({
+    mutationFn: () => toggleBlock(profileId),
+    onSuccess: (result) => {
+      queryClient.setQueryData<ProfilePayload>(
+        queryKeys.profile(profileId, userId),
+        (old) =>
+          old
+            ? {
+                ...old,
+                is_blocked: result.is_blocked,
+                can_send_dm: result.is_blocked ? false : old.can_send_dm,
+                follow_state: result.is_blocked ? 'blocked' : old.follow_state,
+                is_following: result.is_blocked ? false : old.is_following,
+              }
+            : old
+      );
+    },
+  });
 
   const followMutation = useMutation({
     mutationFn: () => toggleFollow(profileId),
@@ -151,78 +172,116 @@ export default function ProfileScreen() {
       </View>
 
       {profile.is_own ? (
-        <Pressable
-          style={styles.followBtn}
-          onPress={() => router.push('/settings/profile')}
-        >
-          <Text style={styles.followBtnText}>プロフィールを編集</Text>
-        </Pressable>
-      ) : (
         <View style={styles.actionRow}>
           <Pressable
-            style={[
-              styles.followBtn,
-              profile.is_following && styles.followingBtn,
-              followMutation.isPending && styles.disabled,
-            ]}
-            disabled={followMutation.isPending || status !== 'authenticated'}
-            onPress={() => {
-              if (status !== 'authenticated') {
-                router.push('/login');
-                return;
-              }
-              followMutation.mutate();
-            }}
+            style={styles.followBtn}
+            onPress={() => router.push('/settings/profile')}
           >
-            <Text
-              style={[
-                styles.followBtnText,
-                profile.is_following && styles.followingBtnText,
-              ]}
-            >
-              {profile.follow_state === 'requested'
-                ? 'リクエスト中'
-                : profile.is_following
-                  ? 'フォロー中'
-                  : 'フォロー'}
-            </Text>
+            <Text style={styles.followBtnText}>プロフィールを編集</Text>
           </Pressable>
-          {profile.can_send_dm ? (
+          <Pressable
+            style={styles.dmBtn}
+            onPress={() => router.push('/settings')}
+          >
+            <Text style={styles.dmBtnText}>設定</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.actionCol}>
+          <View style={styles.actionRow}>
             <Pressable
-              style={[styles.dmBtn, dmBusy && styles.disabled]}
-              disabled={dmBusy}
+              style={[
+                styles.followBtn,
+                profile.is_following && styles.followingBtn,
+                followMutation.isPending && styles.disabled,
+              ]}
+              disabled={followMutation.isPending || status !== 'authenticated'}
               onPress={() => {
                 if (status !== 'authenticated') {
                   router.push('/login');
                   return;
                 }
-                void (async () => {
-                  setDmBusy(true);
-                  setDmError(null);
-                  try {
-                    if (profile.dm_room_id) {
-                      router.push(`/dm/${profile.dm_room_id}`);
-                      return;
-                    }
-                    const result = await startDm(profile.user.id);
-                    router.push(`/dm/${result.room_id}`);
-                  } catch (err) {
-                    setDmError(
-                      err instanceof Error
-                        ? err.message
-                        : 'メッセージを開始できませんでした'
-                    );
-                  } finally {
-                    setDmBusy(false);
-                  }
-                })();
+                followMutation.mutate();
               }}
             >
-              <Text style={styles.dmBtnText}>
-                {dmBusy ? '開いています…' : 'メッセージ'}
+              <Text
+                style={[
+                  styles.followBtnText,
+                  profile.is_following && styles.followingBtnText,
+                ]}
+              >
+                {profile.follow_state === 'requested'
+                  ? 'リクエスト中'
+                  : profile.is_following
+                    ? 'フォロー中'
+                    : 'フォロー'}
               </Text>
             </Pressable>
-          ) : null}
+            {profile.can_send_dm ? (
+              <Pressable
+                style={[styles.dmBtn, dmBusy && styles.disabled]}
+                disabled={dmBusy}
+                onPress={() => {
+                  if (status !== 'authenticated') {
+                    router.push('/login');
+                    return;
+                  }
+                  void (async () => {
+                    setDmBusy(true);
+                    setDmError(null);
+                    try {
+                      if (profile.dm_room_id) {
+                        router.push(`/dm/${profile.dm_room_id}`);
+                        return;
+                      }
+                      const result = await startDm(profile.user.id);
+                      router.push(`/dm/${result.room_id}`);
+                    } catch (err) {
+                      setDmError(
+                        err instanceof Error
+                          ? err.message
+                          : 'メッセージを開始できませんでした'
+                      );
+                    } finally {
+                      setDmBusy(false);
+                    }
+                  })();
+                }}
+              >
+                <Text style={styles.dmBtnText}>
+                  {dmBusy ? '開いています…' : 'メッセージ'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+          <Pressable
+            style={[styles.blockBtn, blockMutation.isPending && styles.disabled]}
+            disabled={blockMutation.isPending || status !== 'authenticated'}
+            onPress={() => {
+              if (status !== 'authenticated') {
+                router.push('/login');
+                return;
+              }
+              Alert.alert(
+                profile.is_blocked ? 'ブロック解除' : 'ブロック',
+                profile.is_blocked
+                  ? 'このユーザーのブロックを解除しますか？'
+                  : 'このユーザーをブロックしますか？',
+                [
+                  { text: 'キャンセル', style: 'cancel' },
+                  {
+                    text: profile.is_blocked ? '解除する' : 'ブロックする',
+                    style: profile.is_blocked ? 'default' : 'destructive',
+                    onPress: () => blockMutation.mutate(),
+                  },
+                ]
+              );
+            }}
+          >
+            <Text style={styles.blockBtnText}>
+              {profile.is_blocked ? 'ブロック解除' : 'ブロック'}
+            </Text>
+          </Pressable>
         </View>
       )}
       {dmError ? <Text style={styles.dmError}>{dmError}</Text> : null}
@@ -327,12 +386,19 @@ const styles = StyleSheet.create({
   stat: { alignItems: 'center' },
   statValue: { ...typography.section, color: brand.ink },
   statLabel: { ...typography.meta, color: brand.muted },
+  actionCol: { gap: spacing.sm },
   actionRow: {
     flexDirection: 'row',
     justifyContent: 'center',
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
+  blockBtn: {
+    alignSelf: 'center',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  blockBtnText: { ...typography.meta, color: brand.danger, fontWeight: '700' },
   followBtn: {
     alignSelf: 'center',
     backgroundColor: brand.wine,

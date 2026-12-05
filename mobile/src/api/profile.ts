@@ -5,6 +5,7 @@
 import { apiConfig } from '@/src/api/config';
 import { apiRequest } from '@/src/api/client';
 import type {
+  ComposeImageAsset,
   FollowToggleResult,
   MeProfilePatch,
   MeProfilePayload,
@@ -13,10 +14,13 @@ import type {
 } from '@/src/api/contracts';
 import { mockFetchProfile } from '@/src/mocks/interactions';
 import {
+  getMockBlock,
   getMockFollowSnapshot,
   mockFetchMeProfile,
+  mockFetchProfileBookmarks,
   mockFetchProfilePosts,
   mockPatchMeProfile,
+  mockToggleBlock,
   mockToggleFollow,
 } from '@/src/mocks/social';
 
@@ -119,14 +123,70 @@ export async function fetchMeProfile(
 }
 
 export async function patchMeProfile(
-  patch: MeProfilePatch
+  patch: MeProfilePatch,
+  options?: { avatar?: ComposeImageAsset | null }
 ): Promise<MeProfilePayload> {
   if (useMock()) {
-    return mockPatchMeProfile(patch);
+    return mockPatchMeProfile({
+      ...patch,
+      avatar_uri: options?.avatar?.uri ?? null,
+    });
+  }
+  if (options?.avatar?.uri) {
+    const form = new FormData();
+    if (patch.name != null) form.append('name', patch.name);
+    if (patch.bio != null) form.append('bio', patch.bio);
+    if (patch.user_id != null) form.append('user_id', patch.user_id);
+    if (patch.department != null) form.append('department', patch.department);
+    if (patch.grade != null) form.append('grade', patch.grade);
+    form.append('avatar', {
+      uri: options.avatar.uri,
+      name: options.avatar.name || 'avatar.jpg',
+      type: options.avatar.type || 'image/jpeg',
+    } as unknown as Blob);
+    return apiRequest<MeProfilePayload>({
+      method: 'PATCH',
+      path: '/api/v1/me/profile/',
+      formData: form,
+    });
   }
   return apiRequest<MeProfilePayload>({
     method: 'PATCH',
     path: '/api/v1/me/profile/',
     body: patch,
   });
+}
+
+export async function fetchProfileBookmarks(
+  profileId: number,
+  options?: { signal?: AbortSignal }
+): Promise<TimelinePost[]> {
+  if (useMock()) {
+    const data = await mockFetchProfileBookmarks(profileId);
+    return normalizePosts(data.posts);
+  }
+  const data = await apiRequest<{ ok: boolean; posts: TimelinePost[] }>({
+    method: 'GET',
+    path: `/api/v1/profile/${profileId}/bookmarks/`,
+    signal: options?.signal,
+  });
+  return normalizePosts(data.posts || []);
+}
+
+export async function toggleBlock(
+  profileId: number
+): Promise<{ is_blocked: boolean }> {
+  if (useMock()) {
+    const data = await mockToggleBlock(profileId);
+    return { is_blocked: data.is_blocked };
+  }
+  const data = await apiRequest<{ ok: boolean; is_blocked: boolean }>({
+    method: 'POST',
+    path: `/api/v1/profile/${profileId}/block/`,
+  });
+  return { is_blocked: Boolean(data.is_blocked) };
+}
+
+export function getCachedMockBlock(profileId: number): boolean {
+  return getMockBlock(profileId);
 }

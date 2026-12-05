@@ -1,19 +1,21 @@
 # WaseWase 2.0 — Feature Parity Matrix
 
-Tip: `cursor/rn-phase4-parity-e87e` (Phase 4 on #29)
+Tip: `cursor/rn-ws-b-parity-e87e` (Phase 5 WS-B on Phase4 tip e13f647)
 
 | Area | Feature | RN status | Missing |
 |------|---------|-----------|---------|
 | Auth / Push | JWT + push-token Bearer | **done** | Expo Push delivery |
-| Home / social | feed, detail, like, reply, compose, follow | **done** | quote/bookmark UI |
+| Home / social | feed, detail, like, reply, compose, follow, bookmark, quote | **done** | — |
 | DM 1:1 | inbox, chat, send, paging | **done** | share cards |
 | DM group | create, chat, requests accept/decline | **done** | in-room invite UI, delete msg |
-| Notifications | list, mark-read | **done** | rich deep links |
-| Flea trades | purchase/consult/chat | **partial** | exhibit create |
+| Notifications | list, mark-read | **done** | rich deep links; prefs APIなし |
+| Flea trades | purchase/consult/chat | **done** | — |
+| Flea exhibit | create multipart + delete own | **done** | edit APIなし（Django未提供） |
 | Timetable | slots + enroll sync | **done** | other-user view |
 | Courses | discover, enroll, talk, reviews | **done** | OfficialClass (#4), msg delete |
 | Coupons | tab | **flagged** | business |
-| Orgs / settings | — | **missing** | — |
+| Orgs | search/list/detail/posts/events/join chat | **done** | org-follow APIなし; 管理系詳細 |
+| Settings | account hub, logout, avatar, block, bookmarks | **done** | mute / notif prefs / account delete APIなし |
 | Real API readiness | docs + smoke harness | **done** | iPhone 実機待ち |
 
 ## Bearer allowlist

@@ -1,5 +1,5 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { router, Stack } from 'expo-router';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -16,6 +16,7 @@ import { brand, radii, spacing, typography } from '@/constants/theme';
 import { createTimelinePost } from '@/src/api/compose';
 import type { ComposeImageAsset } from '@/src/api/contracts';
 import { queryKeys } from '@/src/api/queryKeys';
+import { fetchQuotePreview } from '@/src/api/timelineActions';
 import { useAuth } from '@/src/auth/AuthProvider';
 
 async function pickImageSafe(): Promise<ComposeImageAsset | null> {
@@ -49,12 +50,27 @@ export default function ComposeScreen() {
   const { status, me } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
+  const quoteParam = useLocalSearchParams<{ quote?: string }>().quote;
+  const quotedPostId = Number(quoteParam);
+  const hasQuote = Number.isFinite(quotedPostId) && quotedPostId > 0;
   const [body, setBody] = useState('');
   const [image, setImage] = useState<ComposeImageAsset | null>(null);
   const [pickerHint, setPickerHint] = useState<string | null>(null);
 
+  const quoteQuery = useQuery({
+    queryKey: ['quote-preview', quotedPostId, userId],
+    enabled: hasQuote && status === 'authenticated',
+    queryFn: ({ signal }) => fetchQuotePreview(quotedPostId, { signal }),
+    staleTime: 60_000,
+  });
+
   const composeMutation = useMutation({
-    mutationFn: () => createTimelinePost({ body, image }),
+    mutationFn: () =>
+      createTimelinePost({
+        body,
+        image,
+        quoted_post_id: hasQuote ? quotedPostId : null,
+      }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: ['home-timeline'],
@@ -93,15 +109,33 @@ export default function ComposeScreen() {
   }
 
   const canSubmit =
-    (body.trim().length > 0 || Boolean(image?.uri)) && !composeMutation.isPending;
+    (body.trim().length > 0 || Boolean(image?.uri) || hasQuote) &&
+    !composeMutation.isPending;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <Stack.Screen options={{ title: '投稿する' }} />
+      <Stack.Screen options={{ title: hasQuote ? '引用する' : '投稿する' }} />
       <View style={styles.body}>
+        {hasQuote ? (
+          <View style={styles.quoteBox}>
+            <Text style={styles.quoteLabel}>引用元</Text>
+            {quoteQuery.isPending ? (
+              <ActivityIndicator color={brand.wine} />
+            ) : quoteQuery.data ? (
+              <Text style={styles.quoteBody} numberOfLines={4}>
+                {quoteQuery.data.author?.display_name
+                  ? `${quoteQuery.data.author.display_name}: `
+                  : ''}
+                {quoteQuery.data.body}
+              </Text>
+            ) : (
+              <Text style={styles.hint}>引用先を読み込めませんでした</Text>
+            )}
+          </View>
+        ) : null}
         <TextInput
           style={styles.input}
-          placeholder="いまどうしてる？"
+          placeholder={hasQuote ? 'コメントを追加（任意）' : 'いまどうしてる？'}
           placeholderTextColor={brand.muted}
           value={body}
           onChangeText={setBody}
@@ -168,6 +202,16 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
   },
   body: { flex: 1, padding: spacing.lg, gap: spacing.md },
+  quoteBox: {
+    backgroundColor: brand.surface,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.border,
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  quoteLabel: { ...typography.meta, color: brand.muted, fontWeight: '700' },
+  quoteBody: { ...typography.body, color: brand.ink },
   input: {
     minHeight: 140,
     backgroundColor: brand.surface,
