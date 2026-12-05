@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -21,6 +22,7 @@ import type { TimelineComment } from '@/src/api/contracts';
 import { queryKeys } from '@/src/api/queryKeys';
 import {
   addComment,
+  deletePost,
   fetchPostDetail,
   toggleLike,
 } from '@/src/api/timelineActions';
@@ -109,6 +111,24 @@ export default function PostDetailScreen() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: () => deletePost(postId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['home-timeline'] });
+      await queryClient.invalidateQueries({ queryKey: ['profile-posts'] });
+      queryClient.removeQueries({
+        queryKey: queryKeys.postDetail(postId, userId),
+      });
+      router.back();
+    },
+    onError: (err) => {
+      Alert.alert(
+        '削除できませんでした',
+        err instanceof Error ? err.message : 'もう一度お試しください'
+      );
+    },
+  });
+
   const comments = useMemo(
     () => (post?.comments ?? []).filter((c) => !c.is_deleted),
     [post?.comments]
@@ -118,6 +138,17 @@ export default function PostDetailScreen() {
     const id = post?.author?.id;
     if (id) router.push(`/users/${id}`);
   }, [post?.author?.id]);
+
+  const confirmDelete = useCallback(() => {
+    Alert.alert('投稿を削除', 'この投稿を削除しますか？', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除',
+        style: 'destructive',
+        onPress: () => deleteMutation.mutate(),
+      },
+    ]);
+  }, [deleteMutation]);
 
   if (!Number.isFinite(postId) || postId <= 0) {
     return (
@@ -166,6 +197,19 @@ export default function PostDetailScreen() {
                   }}
                   likePending={likeMutation.isPending}
                 />
+                {post.can_delete ? (
+                  <Pressable
+                    style={styles.deleteBtn}
+                    onPress={confirmDelete}
+                    disabled={deleteMutation.isPending}
+                    accessibilityRole="button"
+                    accessibilityLabel="投稿を削除"
+                  >
+                    <Text style={styles.deleteText}>
+                      {deleteMutation.isPending ? '削除中…' : '投稿を削除'}
+                    </Text>
+                  </Pressable>
+                ) : null}
                 <Text style={styles.section}>返信 {comments.length}</Text>
               </View>
             }
@@ -253,6 +297,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
   list: { paddingBottom: spacing.xl },
+  deleteBtn: {
+    alignSelf: 'flex-end',
+    marginHorizontal: spacing.lg,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+  },
+  deleteText: { ...typography.meta, color: brand.danger, fontWeight: '700' },
   section: {
     ...typography.meta,
     color: brand.muted,

@@ -6,6 +6,10 @@
 import { apiConfig } from '@/src/api/config';
 import { apiRequest } from '@/src/api/client';
 import { fetchMockHomeFeed } from '@/src/mocks/repositories';
+import {
+  getMockCreatedPosts,
+  isMockPostDeleted,
+} from '@/src/mocks/social';
 import type {
   FeedQuery,
   TimelineFeedResponse,
@@ -51,21 +55,25 @@ async function fetchMockTimelinePage(
   const expanded: TimelinePost[] = [];
   for (let page = 0; page < 5; page += 1) {
     for (const post of all) {
+      const id = post.id + page * 1000;
+      if (isMockPostDeleted(id) || isMockPostDeleted(post.id)) continue;
       expanded.push({
         ...post,
-        id: post.id + page * 1000,
+        id,
         body: page === 0 ? post.body : `${post.body}（ページ ${page + 1}）`,
       });
     }
   }
+  const composed = getMockCreatedPosts();
+  const merged = [...composed, ...expanded];
   const offset = query.offset ?? 0;
-  const slice = expanded.slice(offset, offset + MOCK_PAGE_SIZE);
+  const slice = merged.slice(offset, offset + MOCK_PAGE_SIZE);
   const next_offset = offset + slice.length;
   return {
     posts: slice,
-    has_more: next_offset < expanded.length,
+    has_more: next_offset < merged.length,
     next_offset,
-    total_count: expanded.length,
+    total_count: merged.length,
     feed: query.feed ?? 'all',
     sort: query.sort ?? 'recommended',
     q: query.q ?? '',
