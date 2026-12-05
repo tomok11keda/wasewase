@@ -40,8 +40,8 @@ export BROWSE_MODE_GATE_ENABLED=0
 ```bash
 cd "$WASE_DJANGO_ROOT"
 DATABASE_PATH=/tmp/wase-rn-dev.sqlite3 \
-WASE_DEV_SEED_EMAIL='rn-seed@waseda.jp' \
-WASE_DEV_SEED_PASSWORD='DevOnlyPass123!' \
+WASE_DEV_SEED_EMAIL='demo@waseda.jp' \
+WASE_DEV_SEED_PASSWORD='demo-pass-123' \
 WASE_DEV_SEED_POSTS=120 \
 WASE_DEV_SEED_DM_MESSAGES=80 \
 python3 scripts/seed_dev_synthetic_data.py
@@ -78,8 +78,8 @@ npm run start:go
 
 ```bash
 EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000 \
-SMOKE_EMAIL='rn-seed@waseda.jp' \
-SMOKE_PASSWORD='DevOnlyPass123!' \
+SMOKE_EMAIL='demo@waseda.jp' \
+SMOKE_PASSWORD='demo-pass-123' \
 npm run smoke:real-api
 # → REAL_API_SMOKE_OK
 

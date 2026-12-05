@@ -2,9 +2,12 @@
 __pycache__/
 *.pyc
 db.sqlite3
+.data/
 media/
 staticfiles/
 .env
+.env.local
+mobile/.env.local
 node_modules/
 .capacitor/
 frontend/dist/

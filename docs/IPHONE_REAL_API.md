@@ -12,12 +12,14 @@ export DATABASE_PATH=/tmp/wase-rn-dev.sqlite3
 ./mobile/scripts/run_local_django_for_iphone.sh
 ```
 
-合成アカウント:
+**推奨（ワンコマンド）:** [IPHONE_ONECLICK.md](./IPHONE_ONECLICK.md) → `npm run dev:iphone:api`
+
+合成アカウント（手動）:
 
 ```bash
 DATABASE_PATH=/tmp/wase-rn-dev.sqlite3 \
-python3 scripts/seed_dev_synthetic_data.py
-# PRIMARY_EMAIL=rn-seed@waseda.jp PASSWORD=DevOnlyPass123!
+python3 scripts/prepare_iphone_dev_db.py
+# PRIMARY_EMAIL=demo@waseda.jp PASSWORD=demo-pass-123
 ```
 
 ## 2. Expo（実 API）
@@ -41,7 +43,7 @@ EXPO_PUBLIC_ALLOW_LIVE_NETWORK=true EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=false \
 
 ```bash
 EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000 \
-SMOKE_EMAIL='rn-seed@waseda.jp' SMOKE_PASSWORD='DevOnlyPass123!' \
+SMOKE_EMAIL='demo@waseda.jp' SMOKE_PASSWORD='demo-pass-123' \
 npm run smoke:real-api
 # REAL_API_SMOKE_OK — Backend only; iPhone UI は実機待ち
 ```

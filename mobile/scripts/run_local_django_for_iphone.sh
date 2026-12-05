@@ -33,16 +33,17 @@ export WASE_JWT_SIGNING_KEY="${WASE_JWT_SIGNING_KEY:-local-dev-jwt-signing-key-3
 export BROWSE_MODE_GATE_ENABLED=0
 # Include phone-reachable LAN IP (do not use * in non-DEBUG production).
 export DJANGO_ALLOWED_HOSTS="localhost,127.0.0.1,${LAN_IP},testserver"
+mkdir -p "$ROOT/.data"
+export DATABASE_PATH="${DATABASE_PATH:-$ROOT/.data/iphone-dev.sqlite3}"
+unset DATABASE_URL || true
 
 echo "ROOT=${ROOT}"
 echo "LAN_IP=${LAN_IP}"
 echo "ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS}"
-echo "DATABASE_PATH=${DATABASE_PATH:-<(default sqlite)>}"
+echo "DATABASE_PATH=${DATABASE_PATH}"
 echo "Starting Django on 0.0.0.0:8000 (JWT ON, browse gate OFF)"
 echo "On iPhone set EXPO_PUBLIC_API_BASE_URL=http://${LAN_IP}:8000"
+echo "Prefer: npm run dev:iphone:api"
 
-python3 manage.py migrate --noinput
-if [[ "${WASE_SEED_ON_START:-0}" == "1" ]]; then
-  python3 scripts/seed_dev_synthetic_data.py || true
-fi
+python3 scripts/prepare_iphone_dev_db.py
 python3 manage.py runserver 0.0.0.0:8000
