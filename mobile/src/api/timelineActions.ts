@@ -14,7 +14,12 @@ import {
   mockFetchPostDetail,
   mockToggleLike,
 } from '@/src/mocks/interactions';
-import { mockDeletePost } from '@/src/mocks/social';
+import {
+  mockDeletePost,
+  mockFetchQuotePreview,
+  mockToggleBookmark,
+} from '@/src/mocks/social';
+import type { TimelinePost } from '@/src/api/contracts';
 
 function useMock(): boolean {
   return apiConfig.useNativeAuthMock || !apiConfig.allowLiveNetwork;
@@ -103,4 +108,34 @@ export async function deletePost(postId: number): Promise<void> {
   if (!data.ok) {
     throw new Error(data.error || '削除に失敗しました');
   }
+}
+
+export async function toggleBookmark(
+  postId: number
+): Promise<{ bookmarked: boolean }> {
+  if (useMock()) {
+    const data = await mockToggleBookmark(postId);
+    return { bookmarked: data.bookmarked };
+  }
+  const data = await apiRequest<{ ok: boolean; bookmarked: boolean }>({
+    method: 'POST',
+    path: `/api/v1/timeline/${postId}/bookmark/`,
+  });
+  return { bookmarked: Boolean(data.bookmarked) };
+}
+
+export async function fetchQuotePreview(
+  postId: number,
+  options?: { signal?: AbortSignal }
+): Promise<TimelinePost> {
+  if (useMock()) {
+    const data = await mockFetchQuotePreview(postId);
+    return data.quoted_post;
+  }
+  const data = await apiRequest<{ ok: boolean; quoted_post: TimelinePost }>({
+    method: 'GET',
+    path: `/api/v1/timeline/${postId}/quote/`,
+    signal: options?.signal,
+  });
+  return data.quoted_post;
 }

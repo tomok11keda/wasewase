@@ -488,6 +488,124 @@ export async function mockFetchTradeInbox(): Promise<TradeInboxResponse> {
   };
 }
 
+export type ExhibitMetaPayload = {
+  faculty_choices: { value: string; label: string }[];
+  campus_choices: { value: string; label: string }[];
+};
+
+export type CreateListingInput = {
+  name: string;
+  price: number;
+  handover_campus: string;
+  description?: string;
+  course_name?: string;
+  professor_name?: string;
+  faculty?: string;
+  image?: { uri: string; name?: string | null; type?: string | null } | null;
+};
+
+let nextProductId = 5600;
+
+export async function mockFetchExhibitMeta(): Promise<ExhibitMetaPayload> {
+  await delay(40);
+  return {
+    faculty_choices: [
+      { value: '', label: '学部を選択（任意）' },
+      { value: '政治経済学部', label: '政治経済学部' },
+      { value: '法学部', label: '法学部' },
+      { value: '創造理工学部', label: '創造理工学部' },
+      { value: 'その他', label: 'その他' },
+    ],
+    campus_choices: [
+      { value: '', label: 'キャンパスを選択' },
+      { value: 'waseda', label: '早稲田キャンパス' },
+      { value: 'toyama', label: '戸山キャンパス' },
+      { value: 'nishi_waseda', label: '西早稲田キャンパス' },
+      { value: 'tokorozawa', label: '所沢キャンパス' },
+      { value: 'other', label: 'その他・要相談' },
+    ],
+  };
+}
+
+export async function mockCreateListing(
+  input: CreateListingInput
+): Promise<{ ok: true; product: FleaProductCard }> {
+  await delay(80);
+  if (!input.name.trim()) {
+    throw Object.assign(new Error('validation_failed'), {
+      status: 400,
+      code: 'validation_failed',
+    });
+  }
+  if (!input.handover_campus) {
+    throw Object.assign(new Error('validation_failed'), {
+      status: 400,
+      code: 'validation_failed',
+    });
+  }
+  if (!input.image?.uri) {
+    throw Object.assign(new Error('validation_failed'), {
+      status: 400,
+      code: 'validation_failed',
+    });
+  }
+  const campusLabel =
+    (
+      await mockFetchExhibitMeta()
+    ).campus_choices.find((c) => c.value === input.handover_campus)?.label ||
+    input.handover_campus;
+  const product: FleaProductCard = {
+    id: nextProductId++,
+    name: input.name.trim(),
+    price: Number(input.price) || 0,
+    status: 'available',
+    is_sold: false,
+    is_pending: false,
+    is_available: true,
+    faculty: input.faculty || '',
+    handover_campus: input.handover_campus,
+    handover_campus_label: campusLabel,
+    course_name: input.course_name || '',
+    professor_name: input.professor_name || '',
+    created_at: new Date().toISOString(),
+    created_at_label: 'たった今',
+    image_url: input.image.uri,
+    seller: {
+      id: 1,
+      username: 'demo_taro',
+      display_name: 'デモ太郎',
+      avatar_url: '',
+      initial: 'デ',
+    },
+    description: input.description || '',
+    like_count: 0,
+  };
+  MOCK_PRODUCTS.unshift(product);
+  return { ok: true, product };
+}
+
+export async function mockDeleteListing(
+  pk: number
+): Promise<{ ok: true }> {
+  await delay(60);
+  const idx = MOCK_PRODUCTS.findIndex((p) => p.id === pk);
+  if (idx < 0) {
+    throw Object.assign(new Error('not_found'), { status: 404, code: 'not_found' });
+  }
+  const product = MOCK_PRODUCTS[idx];
+  if (product.seller?.id !== 1) {
+    throw Object.assign(new Error('forbidden'), { status: 403, code: 'forbidden' });
+  }
+  if (product.is_pending || product.is_sold) {
+    throw Object.assign(new Error('has_active_trade'), {
+      status: 400,
+      code: 'has_active_trade',
+    });
+  }
+  MOCK_PRODUCTS.splice(idx, 1);
+  return { ok: true };
+}
+
 /** Test helper — reset mutable market state. */
 export function resetMockMarket(): void {
   rooms.clear();

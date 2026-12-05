@@ -30,6 +30,7 @@ function normalizePost(post: TimelinePost): TimelinePost {
 export async function createTimelinePost(input: {
   body: string;
   image?: ComposeImageAsset | null;
+  quoted_post_id?: number | null;
 }): Promise<TimelinePost> {
   if (useMock()) {
     return normalizePost(await mockCreateTimelinePost(input));
@@ -37,6 +38,9 @@ export async function createTimelinePost(input: {
 
   const form = new FormData();
   form.append('body', input.body);
+  if (input.quoted_post_id != null) {
+    form.append('quoted_post_id', String(input.quoted_post_id));
+  }
   if (input.image?.uri) {
     const name = input.image.name || 'photo.jpg';
     const type = input.image.type || 'image/jpeg';

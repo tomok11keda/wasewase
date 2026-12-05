@@ -277,6 +277,16 @@ export type CourseReviewInput = {
   comment?: string;
 };
 
+export type SearchOrganization = {
+  id: number;
+  name: string;
+  slug: string;
+  avatar_url: string;
+  category?: string;
+  is_verified: boolean;
+  created_at?: string;
+};
+
 export type SearchResultRow =
   | {
       kind: 'user';
@@ -307,7 +317,14 @@ export type SearchResultRow =
       offering: CourseOfferingCard;
     }
   | {
-      kind: 'thread' | 'organization';
+      kind: 'organization';
+      created_at: string;
+      relevance: number;
+      score: number;
+      organization: SearchOrganization;
+    }
+  | {
+      kind: 'thread';
       created_at: string;
       relevance: number;
       score: number;
@@ -322,7 +339,7 @@ export type SearchResponse = {
   posts: TimelinePost[];
   threads: unknown[];
   users: SearchAuthor[];
-  organizations: unknown[];
+  organizations: SearchOrganization[];
   products: FleaProductCard[];
   offerings: CourseOfferingCard[];
   post_count: number;
@@ -721,6 +738,9 @@ export async function mockSearch(
   tab: SearchTab = 'all'
 ): Promise<SearchResponse> {
   await delay();
+  const { listMockOrganizationsForSearch } = await import(
+    '@/src/mocks/organizations'
+  );
   const query = q.trim();
   if (!query) {
     return {
@@ -769,6 +789,15 @@ export async function mockSearch(
       includesQuery(o.instructor, query) ||
       includesQuery(o.school || '', query)
   );
+  const organizations = listMockOrganizationsForSearch(query).map((o) => ({
+    id: o.id,
+    name: o.name,
+    slug: o.slug,
+    avatar_url: o.avatar_url,
+    category: o.category,
+    is_verified: o.is_verified,
+    created_at: o.created_at,
+  }));
 
   const results: SearchResultRow[] = [];
   const pushUsers = () => {
@@ -779,6 +808,17 @@ export async function mockSearch(
         relevance: 100,
         score: 100,
         user,
+      });
+    }
+  };
+  const pushOrgs = () => {
+    for (const organization of organizations) {
+      results.push({
+        kind: 'organization',
+        created_at: organization.created_at || '',
+        relevance: 95,
+        score: 95,
+        organization,
       });
     }
   };
@@ -816,14 +856,17 @@ export async function mockSearch(
     }
   };
 
-  if (tab === 'users') pushUsers();
-  else if (tab === 'products') pushProducts();
+  if (tab === 'users') {
+    pushUsers();
+    pushOrgs();
+  } else if (tab === 'products') pushProducts();
   else if (tab === 'courses') pushOfferings();
   else if (tab === 'latest') {
     pushPosts();
     pushProducts();
   } else {
     pushUsers();
+    pushOrgs();
     pushPosts();
     pushProducts();
     pushOfferings();
@@ -837,13 +880,13 @@ export async function mockSearch(
     posts,
     threads: [],
     users,
-    organizations: [],
+    organizations,
     products,
     offerings,
     post_count: posts.length,
     thread_count: 0,
     user_count: users.length,
-    organization_count: 0,
+    organization_count: organizations.length,
     product_count: products.length,
     offering_count: offerings.length,
     result_count: results.length,
@@ -906,10 +949,10 @@ export async function mockFleaProduct(
       user_liked: false,
       user_has_bookmarked: false,
       comments: [],
-      can_purchase: card.is_available,
-      can_negotiate: card.is_available,
+      can_purchase: card.is_available && card.seller?.id !== 1,
+      can_negotiate: card.is_available && card.seller?.id !== 1,
       can_review: false,
-      can_delete: false,
+      can_delete: card.seller?.id === 1 && !card.is_sold && !card.is_pending,
       buyer: null,
       show_trade_link: false,
       trade_chat_room_id: null,

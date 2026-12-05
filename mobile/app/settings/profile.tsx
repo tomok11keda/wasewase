@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, Stack } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,9 +14,33 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
+import type { ComposeImageAsset } from '@/src/api/contracts';
 import { fetchMeProfile, patchMeProfile } from '@/src/api/profile';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+
+async function pickAvatarSafe(): Promise<ComposeImageAsset | null> {
+  try {
+    const ImagePicker = await import('expo-image-picker');
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return null;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (result.canceled || !result.assets?.[0]?.uri) return null;
+    const asset = result.assets[0];
+    return {
+      uri: asset.uri,
+      name: asset.fileName ?? 'avatar.jpg',
+      type: asset.mimeType ?? 'image/jpeg',
+    };
+  } catch {
+    return null;
+  }
+}
 
 export default function ProfileSettingsScreen() {
   const { status, me } = useAuth();
@@ -24,6 +49,8 @@ export default function ProfileSettingsScreen() {
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
   const [username, setUsername] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarAsset, setAvatarAsset] = useState<ComposeImageAsset | null>(null);
   const [hydrated, setHydrated] = useState(false);
 
   const meQuery = useQuery({
@@ -38,16 +65,27 @@ export default function ProfileSettingsScreen() {
     setName(profile.name || profile.display_name || '');
     setBio(profile.bio || '');
     setUsername(profile.username || '');
+    setAvatarUrl(profile.avatar_url || '');
     setHydrated(true);
   }, [meQuery.data, hydrated]);
 
+  const onPickAvatar = useCallback(async () => {
+    const picked = await pickAvatarSafe();
+    if (!picked) return;
+    setAvatarAsset(picked);
+    setAvatarUrl(picked.uri);
+  }, []);
+
   const saveMutation = useMutation({
     mutationFn: () =>
-      patchMeProfile({
-        name: name.trim(),
-        bio,
-        user_id: username.trim().replace(/^@/, ''),
-      }),
+      patchMeProfile(
+        {
+          name: name.trim(),
+          bio,
+          user_id: username.trim().replace(/^@/, ''),
+        },
+        { avatar: avatarAsset }
+      ),
     onSuccess: async (payload) => {
       queryClient.setQueryData(queryKeys.meProfile(userId), payload);
       if (userId != null) {
@@ -89,6 +127,20 @@ export default function ProfileSettingsScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          <Field label="アバター">
+            <Pressable style={styles.avatarPick} onPress={() => void onPickAvatar()}>
+              {avatarUrl ? (
+                <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
+              ) : (
+                <View style={styles.avatarFallback}>
+                  <Text style={styles.avatarFallbackText}>
+                    {(name || '?').slice(0, 1)}
+                  </Text>
+                </View>
+              )}
+              <Text style={styles.avatarHint}>画像を変更（multipart）</Text>
+            </Pressable>
+          </Field>
           <Field label="表示名">
             <TextInput
               style={styles.input}
@@ -186,6 +238,23 @@ const styles = StyleSheet.create({
     color: brand.ink,
   },
   bio: { minHeight: 100, textAlignVertical: 'top' },
+  avatarPick: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  avatarImage: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.pill,
+    backgroundColor: brand.wineSoft,
+  },
+  avatarFallback: {
+    width: 64,
+    height: 64,
+    borderRadius: radii.pill,
+    backgroundColor: brand.wine,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarFallbackText: { color: '#fff', fontWeight: '700', fontSize: 22 },
+  avatarHint: { ...typography.meta, color: brand.wine, fontWeight: '700' },
   save: {
     backgroundColor: brand.wine,
     borderRadius: radii.md,
