@@ -9,6 +9,7 @@ Security rules:
 Covered prefixes (explicit allowlist — NOT a global CSRF bypass):
 - /api/v1/*
 - /api/timetable/*  (legacy SPA timetable JSON; same Bearer rules as v1)
+- /api/push-token/  (FCM device registration for Capacitor + RN)
 """
 
 from __future__ import annotations
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 _NATIVE_BEARER_PREFIXES = (
     "/api/v1/",
     "/api/timetable/",
+    "/api/push-token/",
 )
 
 
