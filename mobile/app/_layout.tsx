@@ -1,0 +1,73 @@
+import { useFonts } from 'expo-font';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
+import 'react-native-reanimated';
+
+import { useColorScheme } from '@/components/useColorScheme';
+import { brand } from '@/constants/theme';
+import { AppProviders } from '@/src/providers/AppProviders';
+
+export { ErrorBoundary } from 'expo-router';
+
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
+
+SplashScreen.preventAutoHideAsync();
+
+const lightTheme = {
+  ...DefaultTheme,
+  colors: {
+    ...DefaultTheme.colors,
+    primary: brand.wine,
+    background: brand.canvas,
+    card: brand.surface,
+    text: brand.ink,
+    border: brand.border,
+  },
+};
+
+export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
+  });
+
+  useEffect(() => {
+    if (error) throw error;
+  }, [error]);
+
+  useEffect(() => {
+    if (loaded) {
+      SplashScreen.hideAsync();
+    }
+  }, [loaded]);
+
+  if (!loaded) {
+    return null;
+  }
+
+  return <RootLayoutNav />;
+}
+
+function RootLayoutNav() {
+  const colorScheme = useColorScheme();
+
+  return (
+    <AppProviders>
+      <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : lightTheme}>
+        <Stack>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="login"
+            options={{ title: 'ログイン', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="modal"
+            options={{ presentation: 'modal', title: 'WaseWase 2.0' }}
+          />
+        </Stack>
+      </ThemeProvider>
+    </AppProviders>
+  );
+}
