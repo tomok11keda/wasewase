@@ -1,10 +1,14 @@
-"""Narrow Bearer JWT adapter for /api/v1/* — SPA session auth unchanged.
+"""Narrow Bearer JWT adapter for native API paths — SPA session auth unchanged.
 
 Security rules:
 - CSRF is skipped ONLY for cookie-less requests with a *valid* access JWT.
 - A junk/fake Bearer MUST NOT disable CSRF for session-cookie clients.
-- Invalid Bearer on cookie-less /api/v1 → hard 401 (no anonymous fallthrough).
+- Invalid Bearer on cookie-less native API paths → hard 401 (no anonymous fallthrough).
 - Session-authenticated users are never overridden by Bearer.
+
+Covered prefixes (explicit allowlist — NOT a global CSRF bypass):
+- /api/v1/*
+- /api/timetable/*  (legacy SPA timetable JSON; same Bearer rules as v1)
 """
 
 from __future__ import annotations
@@ -23,9 +27,16 @@ from .native_jwt_services import (
 
 logger = logging.getLogger(__name__)
 
+# Explicit native Bearer prefixes. Keep this list narrow.
+_NATIVE_BEARER_PREFIXES = (
+    "/api/v1/",
+    "/api/timetable/",
+)
 
-def _is_api_v1(path: str) -> bool:
-    return (path or "").startswith("/api/v1/")
+
+def _is_native_bearer_path(path: str) -> bool:
+    p = path or ""
+    return any(p.startswith(prefix) for prefix in _NATIVE_BEARER_PREFIXES)
 
 
 def _has_session_cookie(request: HttpRequest) -> bool:
@@ -46,7 +57,7 @@ class NativeBearerCsrfExemptMiddleware:
         request._native_bearer_prechecked = None  # type: ignore[attr-defined]
         if not (
             native_jwt_enabled()
-            and _is_api_v1(request.path or "")
+            and _is_native_bearer_path(request.path or "")
         ):
             return self.get_response(request)
 
@@ -84,7 +95,9 @@ class NativeBearerAuthenticationMiddleware:
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
         request.native_jwt_authenticated = False
-        if not native_jwt_enabled() or not _is_api_v1(request.path or ""):
+        if not native_jwt_enabled() or not _is_native_bearer_path(
+            request.path or ""
+        ):
             return self.get_response(request)
 
         bearer = extract_bearer(request.META.get("HTTP_AUTHORIZATION"))
