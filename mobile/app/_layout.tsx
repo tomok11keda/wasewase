@@ -75,12 +75,36 @@ function RootLayoutNav() {
             options={{ title: '投稿する', presentation: 'modal' }}
           />
           <Stack.Screen
+            name="settings/index"
+            options={{ title: '設定', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="settings/profile"
             options={{ title: 'プロフィール設定', presentation: 'card' }}
           />
           <Stack.Screen
+            name="settings/bookmarks"
+            options={{ title: 'ブックマーク', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="organizations/index"
+            options={{ title: '学生団体', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="organizations/[slug]"
+            options={{ title: '団体', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="organizations/chat/[roomId]"
+            options={{ title: '団体チャット', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="flea/[id]"
             options={{ title: 'フリマ商品', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="flea/exhibit"
+            options={{ title: '出品する', presentation: 'card' }}
           />
           <Stack.Screen
             name="flea/trades"

@@ -24,6 +24,7 @@ import {
   addComment,
   deletePost,
   fetchPostDetail,
+  toggleBookmark,
   toggleLike,
 } from '@/src/api/timelineActions';
 import { useAuth } from '@/src/auth/AuthProvider';
@@ -129,6 +130,40 @@ export default function PostDetailScreen() {
     },
   });
 
+  const bookmarkMutation = useMutation({
+    mutationFn: () => toggleBookmark(postId),
+    onMutate: async () => {
+      await queryClient.cancelQueries({
+        queryKey: queryKeys.postDetail(postId, userId),
+      });
+      const prev = queryClient.getQueryData(queryKeys.postDetail(postId, userId));
+      if (post) {
+        const next = !post.user_has_bookmarked;
+        queryClient.setQueryData(queryKeys.postDetail(postId, userId), {
+          ...post,
+          user_has_bookmarked: next,
+        });
+        patchPostInHomeCache(queryClient, userId, postId, {
+          user_has_bookmarked: next,
+        });
+      }
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) {
+        queryClient.setQueryData(queryKeys.postDetail(postId, userId), ctx.prev);
+      }
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData(queryKeys.postDetail(postId, userId), (old: typeof post) =>
+        old ? { ...old, user_has_bookmarked: result.bookmarked } : old
+      );
+      patchPostInHomeCache(queryClient, userId, postId, {
+        user_has_bookmarked: result.bookmarked,
+      });
+    },
+  });
+
   const comments = useMemo(
     () => (post?.comments ?? []).filter((c) => !c.is_deleted),
     [post?.comments]
@@ -195,7 +230,22 @@ export default function PostDetailScreen() {
                     }
                     likeMutation.mutate();
                   }}
+                  onPressBookmark={() => {
+                    if (status !== 'authenticated') {
+                      router.push('/login');
+                      return;
+                    }
+                    bookmarkMutation.mutate();
+                  }}
+                  onPressQuote={() => {
+                    if (status !== 'authenticated') {
+                      router.push('/login');
+                      return;
+                    }
+                    router.push(`/compose?quote=${postId}`);
+                  }}
                   likePending={likeMutation.isPending}
+                  bookmarkPending={bookmarkMutation.isPending}
                 />
                 {post.can_delete ? (
                   <Pressable

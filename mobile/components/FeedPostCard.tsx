@@ -19,7 +19,10 @@ type Props = {
   onPressPost?: (post: TimelinePost) => void;
   onPressAuthor?: (post: TimelinePost) => void;
   onPressLike?: (post: TimelinePost) => void;
+  onPressBookmark?: (post: TimelinePost) => void;
+  onPressQuote?: (post: TimelinePost) => void;
   likePending?: boolean;
+  bookmarkPending?: boolean;
 };
 
 export function FeedPostCard({
@@ -27,7 +30,10 @@ export function FeedPostCard({
   onPressPost,
   onPressAuthor,
   onPressLike,
+  onPressBookmark,
+  onPressQuote,
   likePending = false,
+  bookmarkPending = false,
 }: Props) {
   const author = post.author;
   const name =
@@ -116,6 +122,47 @@ export function FeedPostCard({
           </Text>
         </Pressable>
         <Text style={styles.stats}>💬 {post.comment_count}</Text>
+        {onPressBookmark ? (
+          <Pressable
+            style={[
+              styles.actionBtn,
+              post.user_has_bookmarked && styles.actionLiked,
+            ]}
+            disabled={bookmarkPending}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onPressBookmark(post);
+            }}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={
+              post.user_has_bookmarked ? 'ブックマーク解除' : 'ブックマーク'
+            }
+          >
+            <Text
+              style={[
+                styles.actionText,
+                post.user_has_bookmarked && styles.actionTextLiked,
+              ]}
+            >
+              {post.user_has_bookmarked ? '★' : '☆'}
+            </Text>
+          </Pressable>
+        ) : null}
+        {onPressQuote ? (
+          <Pressable
+            style={styles.actionBtn}
+            onPress={(e) => {
+              e.stopPropagation?.();
+              onPressQuote(post);
+            }}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="引用する"
+          >
+            <Text style={styles.actionText}>引用</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Pressable>
   );
