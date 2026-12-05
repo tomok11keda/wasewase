@@ -1,4 +1,4 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef } from 'react';
@@ -16,11 +16,14 @@ import { FeedPostCard } from '@/components/FeedPostCard';
 import { FeedSkeleton } from '@/components/FeedSkeleton';
 import { brand, spacing, typography } from '@/constants/theme';
 import { apiConfig } from '@/src/api/config';
+import { patchPostInHomeCache } from '@/src/api/cacheUpdates';
+import { queryKeys } from '@/src/api/queryKeys';
 import {
   dedupeTimelinePosts,
   fetchHomeTimeline,
   timelinePostKey,
 } from '@/src/api/timeline';
+import { toggleLike } from '@/src/api/timelineActions';
 import type { TimelinePost } from '@/src/api/timelineTypes';
 import { useAuth } from '@/src/auth/AuthProvider';
 import { DevDiagnostics } from '@/src/dev/DevDiagnostics';
@@ -29,9 +32,11 @@ export default function HomeScreen() {
   const { status, me, logout } = useAuth();
   const userId = me?.user?.id ?? null;
   const requestCountRef = useRef(0);
+  const queryClient = useQueryClient();
+  const likingIdRef = useRef<number | null>(null);
 
   const feedQuery = useInfiniteQuery({
-    queryKey: ['home-timeline', 'all', userId, status],
+    queryKey: queryKeys.homeTimeline(userId, 'all'),
     enabled: status !== 'bootstrapping',
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
@@ -51,6 +56,38 @@ export default function HomeScreen() {
     return dedupeTimelinePosts(flat);
   }, [feedQuery.data]);
 
+  const likeMutation = useMutation({
+    mutationFn: (post: TimelinePost) => toggleLike(post.id),
+    onMutate: async (post) => {
+      likingIdRef.current = post.id;
+      const nextLiked = !post.user_has_liked;
+      const nextCount = nextLiked
+        ? post.like_count + 1
+        : Math.max(0, post.like_count - 1);
+      patchPostInHomeCache(queryClient, userId, post.id, {
+        user_has_liked: nextLiked,
+        like_count: nextCount,
+      });
+      return { postId: post.id, prevLiked: post.user_has_liked, prevCount: post.like_count };
+    },
+    onError: (_err, _post, ctx) => {
+      if (!ctx) return;
+      patchPostInHomeCache(queryClient, userId, ctx.postId, {
+        user_has_liked: ctx.prevLiked,
+        like_count: ctx.prevCount,
+      });
+    },
+    onSuccess: (result, post) => {
+      patchPostInHomeCache(queryClient, userId, post.id, {
+        user_has_liked: result.liked,
+        like_count: result.like_count,
+      });
+    },
+    onSettled: () => {
+      likingIdRef.current = null;
+    },
+  });
+
   const onEndReached = useCallback(() => {
     if (feedQuery.hasNextPage && !feedQuery.isFetchingNextPage) {
       void feedQuery.fetchNextPage();
@@ -62,8 +99,24 @@ export default function HomeScreen() {
   }, [feedQuery]);
 
   const renderItem = useCallback(
-    ({ item }: { item: TimelinePost }) => <FeedPostCard post={item} />,
-    []
+    ({ item }: { item: TimelinePost }) => (
+      <FeedPostCard
+        post={item}
+        onPressPost={(p) => router.push(`/posts/${p.id}`)}
+        onPressAuthor={(p) => {
+          if (p.author?.id) router.push(`/users/${p.author.id}`);
+        }}
+        onPressLike={(p) => {
+          if (status !== 'authenticated') {
+            router.push('/login');
+            return;
+          }
+          likeMutation.mutate(p);
+        }}
+        likePending={likeMutation.isPending && likingIdRef.current === item.id}
+      />
+    ),
+    [likeMutation, status]
   );
 
   const authLabel =

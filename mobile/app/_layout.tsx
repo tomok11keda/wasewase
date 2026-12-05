@@ -63,6 +63,14 @@ function RootLayoutNav() {
             options={{ title: 'ログイン', presentation: 'card' }}
           />
           <Stack.Screen
+            name="posts/[id]"
+            options={{ title: '投稿', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="users/[id]"
+            options={{ title: 'プロフィール', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="modal"
             options={{ presentation: 'modal', title: 'WaseWase 2.0' }}
           />

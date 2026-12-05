@@ -52,7 +52,10 @@ test('SPA wire field names present in timelineTypes', () => {
 
 test('home infinite query uses per-user key', () => {
   const home = read('app/(tabs)/index.tsx');
-  assert.match(home, /queryKey:\s*\[['"]home-timeline['"]/);
+  assert.match(
+    home,
+    /queryKey:\s*(?:\[['"]home-timeline['"]|queryKeys\.homeTimeline\()/
+  );
   assert.match(home, /userId/);
   assert.match(home, /getNextPageParam/);
   assert.match(home, /RefreshControl/);
