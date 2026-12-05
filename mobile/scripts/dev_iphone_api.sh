@@ -1,7 +1,22 @@
 #!/usr/bin/env bash
-# One-command iPhone ↔ local Django API for Expo Go.
+# One-command iPhone ↔ local Django API.
+# Modes (WASE_EXPO_MODE):
+#   client | dev-client  → expo start --dev-client --lan  (recommended)
+#   go                   → expo start --go --lan          (legacy / quick smoke)
+# Default: go (keeps npm run dev:iphone:api stable). Prefer:
+#   npm run dev:iphone:client
 # Never targets production. Same Wi-Fi required for real devices.
 set -euo pipefail
+
+WASE_EXPO_MODE="${WASE_EXPO_MODE:-go}"
+case "$WASE_EXPO_MODE" in
+  client|dev-client|dev_client) WASE_EXPO_MODE=client ;;
+  go|expo-go) WASE_EXPO_MODE=go ;;
+  *)
+    echo "REFUSING: unknown WASE_EXPO_MODE=$WASE_EXPO_MODE (use go|client)"
+    exit 2
+    ;;
+esac
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -57,6 +72,7 @@ echo "DATABASE_PATH=$DATABASE_PATH"
 echo "LAN_IP=$LAN_IP"
 echo "PORT=$PORT"
 echo "API_BASE=$API_BASE"
+echo "EXPO_MODE=$WASE_EXPO_MODE"
 echo "JWT=ON BROWSE_GATE=OFF"
 
 if [[ "$LAN_IP" == "127.0.0.1" || "$LAN_IP" == "localhost" ]]; then
@@ -300,7 +316,13 @@ echo "------------------------------------------"
 echo " iPhone steps"
 echo "------------------------------------------"
 echo "1. iPhone とこの Mac を同じ Wi-Fi にする"
-echo "2. Expo Go で下の QR を読む（トンネルではなく LAN）"
+if [[ "$WASE_EXPO_MODE" == "client" ]]; then
+  echo "2. インストール済みの「わせわせ Dev」(Dev Client) で Metro に接続"
+  echo "   （未インストール → docs/IPHONE_DEV_BUILD.md / eas build --profile development）"
+else
+  echo "2. Expo Go で下の QR を読む（トンネルではなく LAN）"
+  echo "   Prefer Dev Client: npm run dev:iphone:client  (see docs/IPHONE_DEV_BUILD.md)"
+fi
 echo "3. ログイン画面はそのまま: ${WASE_DEV_SEED_EMAIL} / ${WASE_DEV_SEED_PASSWORD}"
 echo "4. DM確認用: rn-buddy1@waseda.jp / ${WASE_DEV_SEED_PASSWORD}"
 echo "5. API base = ${API_BASE}"
@@ -315,4 +337,8 @@ export EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=false
 export EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS=1
 export EXPO_PUBLIC_CHANNEL=development
 
-exec npx expo start --go --lan
+if [[ "$WASE_EXPO_MODE" == "client" ]]; then
+  exec npx expo start --dev-client --lan
+else
+  exec npx expo start --go --lan
+fi
