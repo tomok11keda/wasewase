@@ -9,4 +9,7 @@ export const queryKeys = {
     ['timeline-post', postId, userId] as const,
   profile: (profileId: number, userId: number | null) =>
     ['profile', profileId, userId] as const,
+  profilePosts: (profileId: number, userId: number | null) =>
+    ['profile-posts', profileId, userId] as const,
+  meProfile: (userId: number | null) => ['me-profile', userId] as const,
 };

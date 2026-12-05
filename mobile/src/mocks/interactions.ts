@@ -11,12 +11,36 @@ import type {
   TimelinePostDetail,
 } from '@/src/api/contracts';
 import { MOCK_HOME_FEED } from '@/src/mocks/homeFeed';
+import {
+  findMockCreatedPost,
+  getMockFollowSnapshot,
+  isMockPostDeleted,
+} from '@/src/mocks/social';
 
 const likeState = new Map<number, { liked: boolean; like_count: number }>();
 const commentStore = new Map<number, TimelineComment[]>();
 let nextCommentId = 9000;
 
 function basePost(id: number): TimelinePostDetail | null {
+  if (isMockPostDeleted(id)) {
+    return null;
+  }
+  const created = findMockCreatedPost(id);
+  if (created) {
+    const likes = likeState.get(id) ?? {
+      liked: created.user_has_liked,
+      like_count: created.like_count,
+    };
+    const comments = commentStore.get(id) ?? [];
+    if (!commentStore.has(id)) commentStore.set(id, comments);
+    return {
+      ...created,
+      like_count: likes.like_count,
+      user_has_liked: likes.liked,
+      comment_count: comments.filter((c) => !c.is_deleted).length,
+      comments,
+    };
+  }
   const page = Math.floor((id - 1) / 1000);
   const baseId = id - page * 1000;
   const raw = MOCK_HOME_FEED.find((p) => p.id === baseId);
@@ -156,8 +180,17 @@ export async function mockAddComment(
 export async function mockFetchProfile(profileId: number): Promise<ProfilePayload> {
   await delay(40);
   const fromFeed = MOCK_HOME_FEED.find((p) => p.author.id === profileId);
-  const display = fromFeed?.author.displayName ?? `ユーザー${profileId}`;
-  const username = fromFeed?.author.handle ?? `user_${profileId}`;
+  const display =
+    profileId === 1
+      ? 'デモ太郎'
+      : fromFeed?.author.displayName ?? `ユーザー${profileId}`;
+  const username =
+    profileId === 1
+      ? 'demo_taro'
+      : fromFeed?.author.handle ?? `user_${profileId}`;
+  const follow = getMockFollowSnapshot(profileId);
+  const isOwn = profileId === 1;
+  const isFollowing = follow?.is_following ?? false;
   return {
     ok: true,
     user: {
@@ -175,18 +208,18 @@ export async function mockFetchProfile(profileId: number): Promise<ProfilePayloa
     stats: {
       post_count: MOCK_HOME_FEED.filter((p) => p.author.id === profileId).length || 3,
       product_count: 0,
-      follower_count: 12,
+      follower_count: follow?.follower_count ?? 12,
       following_count: 8,
       left_label: '投稿',
       left_count: 3,
     },
-    is_own: profileId === 1,
-    is_following: false,
+    is_own: isOwn,
+    is_following: isFollowing,
     is_private: false,
-    follow_state: profileId === 1 ? 'self' : 'none',
+    follow_state: isOwn ? 'self' : isFollowing ? 'following' : 'none',
     can_view_content: true,
     is_blocked: false,
-    can_send_dm: profileId !== 1,
+    can_send_dm: !isOwn,
     dm_room_id: null,
   };
 }

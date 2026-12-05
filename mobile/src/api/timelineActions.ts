@@ -14,6 +14,7 @@ import {
   mockFetchPostDetail,
   mockToggleLike,
 } from '@/src/mocks/interactions';
+import { mockDeletePost } from '@/src/mocks/social';
 
 function useMock(): boolean {
   return apiConfig.useNativeAuthMock || !apiConfig.allowLiveNetwork;
@@ -88,4 +89,18 @@ export async function addComment(
     body: payload,
   });
   return { comment: data.comment, comment_count: data.comment_count };
+}
+
+export async function deletePost(postId: number): Promise<void> {
+  if (useMock()) {
+    await mockDeletePost(postId);
+    return;
+  }
+  const data = await apiRequest<{ ok: boolean; error?: string }>({
+    method: 'DELETE',
+    path: `/api/v1/timeline/${postId}/`,
+  });
+  if (!data.ok) {
+    throw new Error(data.error || '削除に失敗しました');
+  }
 }
