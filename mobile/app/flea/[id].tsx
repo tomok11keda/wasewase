@@ -1,7 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,7 +13,13 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
-import { fetchFleaProduct } from '@/src/api/flea';
+import { ApiClientError } from '@/src/api/client';
+import {
+  purchaseErrorMessage,
+  purchaseProduct,
+  startChat,
+  fetchFleaProduct,
+} from '@/src/api/flea';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
 
@@ -20,6 +28,8 @@ export default function FleaProductScreen() {
   const productId = Number(rawId);
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
+  const queryClient = useQueryClient();
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const detailQuery = useQuery({
     queryKey: queryKeys.fleaProduct(productId, userId),
@@ -30,6 +40,80 @@ export default function FleaProductScreen() {
   });
 
   const product = detailQuery.data?.product;
+
+  const requireAuth = useCallback(() => {
+    if (status !== 'authenticated') {
+      router.push('/login');
+      return false;
+    }
+    return true;
+  }, [status]);
+
+  const goToRoom = useCallback((roomId: number) => {
+    router.push(`/flea/chats/${roomId}`);
+  }, []);
+
+  const purchaseMutation = useMutation({
+    mutationFn: () => purchaseProduct(productId),
+    onSuccess: (data) => {
+      setActionError(null);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.fleaProduct(productId, userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.fleaTradeInbox(userId),
+      });
+      goToRoom(data.room_id);
+    },
+    onError: (err: Error) => {
+      const code =
+        err instanceof ApiClientError ? err.code : err.message || 'purchase_failed';
+      setActionError(purchaseErrorMessage(code));
+    },
+  });
+
+  const chatMutation = useMutation({
+    mutationFn: () => startChat(productId),
+    onSuccess: (data) => {
+      setActionError(null);
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.fleaProduct(productId, userId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.fleaTradeInbox(userId),
+      });
+      goToRoom(data.room_id);
+    },
+    onError: (err: Error) => {
+      const code = err instanceof ApiClientError ? err.code : err.message;
+      setActionError(
+        code === 'own_product'
+          ? '自分の商品には相談できません。'
+          : code === 'sold'
+            ? 'この商品はすでに売却済みです。'
+            : '相談を開始できませんでした。'
+      );
+    },
+  });
+
+  const busy = purchaseMutation.isPending || chatMutation.isPending;
+
+  const onPurchase = () => {
+    if (!requireAuth() || !product?.can_purchase || busy) return;
+    Alert.alert('即決購入', 'この商品を即決購入しますか？（アプリ内課金なし）', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '購入する',
+        onPress: () => purchaseMutation.mutate(),
+      },
+    ]);
+  };
+
+  const onConsult = () => {
+    if (!requireAuth() || busy) return;
+    if (!(product?.can_negotiate || product?.can_contact_seller)) return;
+    chatMutation.mutate();
+  };
 
   if (!Number.isFinite(productId) || productId <= 0) {
     return (
@@ -57,13 +141,24 @@ export default function FleaProductScreen() {
         </View>
       ) : product ? (
         <ScrollView contentContainerStyle={styles.body}>
-          <Text style={styles.status}>
-            {product.is_sold
-              ? '売却済み'
-              : product.is_pending
-                ? '取引中'
-                : '出品中'}
-          </Text>
+          <View style={styles.topRow}>
+            <Text style={styles.status}>
+              {product.is_sold
+                ? '売却済み'
+                : product.is_pending
+                  ? '取引中'
+                  : '出品中'}
+            </Text>
+            <Pressable
+              onPress={() => {
+                if (!requireAuth()) return;
+                router.push('/flea/trades');
+              }}
+              accessibilityRole="link"
+            >
+              <Text style={styles.tradesLink}>取引</Text>
+            </Pressable>
+          </View>
           <Text style={styles.name}>{product.name}</Text>
           <Text style={styles.price}>
             ¥{product.price.toLocaleString('ja-JP')}
@@ -101,8 +196,66 @@ export default function FleaProductScreen() {
             {product.description || '説明はありません。'}
           </Text>
 
-          <Text style={styles.readOnly}>
-            このスプリントでは閲覧のみです（購入・チャットは未接続）。
+          {actionError ? (
+            <Text style={styles.actionError}>{actionError}</Text>
+          ) : null}
+
+          {product.user_chat_room?.id ? (
+            <Pressable
+              style={styles.secondaryBtn}
+              onPress={() => {
+                if (!requireAuth()) return;
+                goToRoom(product.user_chat_room!.id);
+              }}
+            >
+              <Text style={styles.secondaryBtnText}>取引チャットを開く</Text>
+            </Pressable>
+          ) : null}
+
+          {(product.seller_chat_rooms?.length ?? 0) > 0 ? (
+            <View style={styles.sellerRooms}>
+              <Text style={styles.section}>進行中の相談</Text>
+              {product.seller_chat_rooms!.map((room) => (
+                <Pressable
+                  key={room.id}
+                  style={styles.secondaryBtn}
+                  onPress={() => goToRoom(room.id)}
+                >
+                  <Text style={styles.secondaryBtnText}>
+                    {room.buyer?.display_name || '購入希望者'}（{room.deal_status}）
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+
+          <View style={styles.actions}>
+            {product.can_purchase ? (
+              <Pressable
+                style={[styles.primaryBtn, busy && styles.btnDisabled]}
+                onPress={onPurchase}
+                disabled={busy}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {purchaseMutation.isPending ? '処理中…' : '購入する'}
+                </Text>
+              </Pressable>
+            ) : null}
+            {product.can_negotiate || product.can_contact_seller ? (
+              <Pressable
+                style={[styles.outlineBtn, busy && styles.btnDisabled]}
+                onPress={onConsult}
+                disabled={busy}
+              >
+                <Text style={styles.outlineBtnText}>
+                  {chatMutation.isPending ? '処理中…' : '相談する'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+
+          <Text style={styles.hint}>
+            購入・相談は取引チャットへ進みます（現金手渡し想定）。
           </Text>
         </ScrollView>
       ) : null}
@@ -119,7 +272,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   body: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   status: { ...typography.badge, color: brand.wine },
+  tradesLink: { ...typography.meta, color: brand.wine, fontWeight: '700' },
   name: { ...typography.title, color: brand.ink },
   price: {
     ...typography.section,
@@ -155,10 +314,45 @@ const styles = StyleSheet.create({
     marginTop: spacing.lg,
   },
   description: { ...typography.body, color: brand.ink },
-  readOnly: {
+  actionError: {
+    ...typography.meta,
+    color: brand.danger,
+    marginTop: spacing.sm,
+  },
+  actions: {
+    marginTop: spacing.xl,
+    gap: spacing.sm,
+  },
+  primaryBtn: {
+    backgroundColor: brand.wine,
+    paddingVertical: spacing.md,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+  },
+  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  outlineBtn: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.wine,
+    paddingVertical: spacing.md,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    backgroundColor: brand.surface,
+  },
+  outlineBtnText: { color: brand.wine, fontWeight: '700', fontSize: 16 },
+  secondaryBtn: {
+    marginTop: spacing.sm,
+    backgroundColor: brand.wineSoft,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.sm,
+  },
+  secondaryBtnText: { color: brand.wine, fontWeight: '600' },
+  sellerRooms: { gap: spacing.xs },
+  btnDisabled: { opacity: 0.55 },
+  hint: {
     ...typography.meta,
     color: brand.muted,
-    marginTop: spacing.xl,
+    marginTop: spacing.md,
   },
   error: { ...typography.section, color: brand.danger, textAlign: 'center' },
   retry: {

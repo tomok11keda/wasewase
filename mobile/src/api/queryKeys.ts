@@ -18,6 +18,12 @@ export const queryKeys = {
     ['flea-list', q, userId] as const,
   fleaProduct: (productId: number, userId: number | null) =>
     ['flea-product', productId, userId] as const,
+  fleaTradeRoom: (roomId: number, userId: number | null) =>
+    ['flea-trade-room', roomId, userId] as const,
+  fleaTradeMessages: (roomId: number, userId: number | null) =>
+    ['flea-trade-messages', roomId, userId] as const,
+  fleaTradeInbox: (userId: number | null) =>
+    ['flea-trade-inbox', userId] as const,
   timetableSlots: (userId: number | null) =>
     ['timetable-slots', userId] as const,
   coursesDiscover: (userId: number | null) =>
