@@ -24,7 +24,8 @@ django.setup()
 
 from django.db import transaction
 
-from app.models import TimelinePost, User, UserProfile
+from app.dm_services import get_or_create_dm_room
+from app.models import TimelinePost, User, UserDirectMessage, UserProfile
 
 
 PASSWORD = os.environ.get("WASE_DEV_SEED_PASSWORD", "DevOnlyPass123!")
@@ -99,10 +100,30 @@ def main() -> int:
                 ]
             )
 
+    # Long 1:1 DM history for scroll/perf reproduction (no PII).
+    partner = buddies[0]
+    room, _ = get_or_create_dm_room(primary, partner)
+    dm_target = int(os.environ.get("WASE_DEV_SEED_DM_MESSAGES", "80"))
+    existing_dm = UserDirectMessage.objects.filter(room=room).count()
+    dm_bulk = []
+    for i in range(max(0, dm_target - existing_dm)):
+        sender = primary if i % 2 == 0 else partner
+        dm_bulk.append(
+            UserDirectMessage(
+                room=room,
+                sender=sender,
+                body=f"[seed] dm history #{existing_dm + i + 1}",
+            )
+        )
+    if dm_bulk:
+        UserDirectMessage.objects.bulk_create(dm_bulk)
+
     print("SEED_OK")
     print(f"PRIMARY_EMAIL={PRIMARY_EMAIL}")
     print(f"PASSWORD={PASSWORD}")
     print(f"PRIMARY_POSTS={TimelinePost.objects.filter(author=primary).count()}")
+    print(f"DM_ROOM_ID={room.pk}")
+    print(f"DM_MESSAGES={UserDirectMessage.objects.filter(room=room).count()}")
     print(f"DB={host}")
     return 0
 

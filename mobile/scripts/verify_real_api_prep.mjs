@@ -14,6 +14,9 @@ test('real API smoke script blocks production hosts', () => {
   assert.match(src, /REAL_API_SMOKE_OK/);
   assert.match(src, /native\/auth\/login/);
   assert.match(src, /native\/auth\/refresh/);
+  assert.match(src, /RELOGIN/);
+  assert.match(src, /COMPOSE/);
+  assert.match(src, /実機待ち/);
 });
 
 test('iphone django helper prefers phase5/phase4 tips', () => {

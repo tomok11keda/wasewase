@@ -5,6 +5,8 @@ Investigation tip: `cursor/rn-ws-c-mainready-e87e` @ `e13f647` (Phase 4 parity).
 
 **Safety verdict: NOT ready to merge to main yet.** Migrations can be linearized safely on disposable DBs; product merge still needs an explicit, ordered PR land with human approval. Do not solo-merge #13. Do not rewrite applied migration history on shared/prod DBs.
 
+**PR #39** (`cursor/rn-main-mig-candidate-e87e`) is a **migration DAG proof only** — not the Phase 5 product tip (`#38` / `cursor/rn-phase5-parity-e87e`). Do not treat #39 as a feature integration candidate.
+
 ---
 
 ## Dependency graph (008x)

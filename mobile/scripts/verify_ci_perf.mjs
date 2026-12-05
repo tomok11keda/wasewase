@@ -17,6 +17,7 @@ test('GitHub Actions RN CI workflow covers mobile + django native', () => {
   assert.match(yml, /test_native_jwt_auth/);
   assert.match(yml, /test_native_bearer_security_matrix/);
   assert.match(yml, /DATABASE_PATH/);
+  assert.match(yml, /workflow_dispatch/);
   assert.doesNotMatch(yml, /onrender\.com/);
   assert.doesNotMatch(yml, /DATABASE_URL/);
 });
