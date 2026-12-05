@@ -9,6 +9,7 @@
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~6.0.0",
     "expo-font": "~58.0.12",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.34",
     "expo-secure-store": "~58.0.3",
@@ -35,7 +36,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/verify_scaffold.mjs scripts/verify_auth.mjs scripts/verify_timeline.mjs scripts/verify_iphone_prep.mjs scripts/verify_interactions.mjs",
+    "test": "node --test scripts/verify_scaffold.mjs scripts/verify_auth.mjs scripts/verify_timeline.mjs scripts/verify_iphone_prep.mjs scripts/verify_interactions.mjs scripts/verify_social.mjs scripts/verify_student_life.mjs",
     "start:go": "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=true EXPO_PUBLIC_ALLOW_LIVE_NETWORK=false EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS=1 EXPO_PUBLIC_CHANNEL=development expo start --go",
     "start:go:tunnel": "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=true EXPO_PUBLIC_ALLOW_LIVE_NETWORK=false EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS=1 EXPO_PUBLIC_CHANNEL=development expo start --go --tunnel",
     "start:iphone-local": "EXPO_PUBLIC_ALLOW_LIVE_NETWORK=true EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=false EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS=1 expo start --dev-client"

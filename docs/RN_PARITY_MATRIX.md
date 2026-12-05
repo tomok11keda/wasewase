@@ -1,36 +1,34 @@
 # WaseWase 2.0 — Feature Parity Matrix
 
-Status legend: `done` | `partial` | `missing` | `flagged` | `deferred`
-
-Local/test only. Production Capacitor app remains authoritative until cutover.
+Status: `done` | `partial` | `missing` | `flagged` | `deferred`  
+Tip: `cursor/rn-parity-sprint-e87e` (WS-A + B + C on #21 baseline)
 
 | Area | Feature | Web route | Django API | RN status | Missing | Deps | Tests |
 |------|---------|-----------|------------|-----------|---------|------|-------|
-| Home | Timeline feed | `/` | `GET /api/v1/timeline/` | **done** (FlashList + infinite) | compose | JWT Bearer | verify_timeline |
-| Home | Post detail | `/posts/:id` | `GET /api/v1/timeline/<pk>/` | **done** | quote/bookmark UI | — | verify_interactions |
-| Home | Like/unlike | feed/detail | `POST .../like/` | **done** (optimistic) | likers modal | auth | verify_interactions |
-| Home | Comments/replies | `/posts/:id` | `POST .../comments/` | **done** | delete comment | auth | verify_interactions |
-| Home | Compose | `/` sheet | `POST /api/v1/timeline/` | missing | multipart images | media | — |
-| Home | Bookmark/quote/visibility | detail | v1 endpoints | missing | — | — | — |
-| Discover | Search hub | `/search` | `GET /api/v1/search/` | partial (mock) | live wire | — | — |
-| Discover | Communities | `/communities` | v1 communities | missing | — | — | — |
-| Timetable | Own/other | `/timetable` | `/api/timetable/*` (**not v1**) | placeholder | Bearer adapt or v1 | backend WS-A | — |
-| Courses | Discover/detail/talk | `/courses/*` | `/api/v1/courses/*` | placeholder | full UI | — | — |
-| Flea | Feed/detail/trade | `/flea/*` | `/api/v1/flea/*` | deferred (may move into Discover) | — | coupons flagged | — |
-| Coupons | Tab | — | — | **flagged** preview | business rules | featureFlags | — |
-| Profiles | View | `/users/:id` | `GET /api/v1/profile/<pk>/` | **partial** (view) | follow/posts tabs | — | verify_interactions |
-| Profiles | Follow/block | profile | `POST .../follow\|block/` | missing | — | — | — |
-| DM | Inbox/rooms | `/dm/*` | `/api/v1/dm/*` | missing | push badge | — | — |
-| Notifications | List/read | `/notifications` | `/api/v1/notifications/*` | missing | — | — | — |
-| Push | Token register | Capacitor | `/api/push-token/` (**not v1**) | missing | Bearer/v1 | WS-A | — |
-| Orgs/events | Profiles/events | `/orgs/*` | `/api/v1/organizations/*` | missing | — | — | — |
-| Settings | Privacy/linked | `/settings/*` | `/api/v1/me/*` | missing | blocked list v1 | — | — |
-| Auth | Native JWT | — | `/api/v1/native/auth/*` | **done** | — | flag | JWT suite 32 |
-| Auth | Session+CSRF SPA | `/login` | `/api/v1/auth/*` | preserved backend | — | — | matrix |
+| Auth | Native JWT login/restore/logout | — | `/api/v1/native/auth/*` | **done** | — | flag | JWT 32 |
+| Auth | Session+CSRF SPA | `/login` | `/api/v1/auth/*` | preserved | — | — | matrix |
+| Home | Timeline FlashList | `/` | `GET /api/v1/timeline/` | **done** | — | — | verify_timeline |
+| Home | Post detail + replies | `/posts/:id` | detail + comments | **done** | nested UX polish | — | verify_interactions |
+| Home | Like/unlike optimistic | feed/detail | `POST .../like/` | **done** | likers modal | — | verify_interactions |
+| Home | Compose text + image | `/` sheet | `POST /api/v1/timeline/` multipart | **done** | org actor/quote | image-picker | verify_social |
+| Home | Delete own post | detail | `DELETE .../<pk>/` | **done** | — | can_delete | verify_social |
+| Profiles | View + posts list | `/users/:id` | profile + posts | **done** | flea/bookmarks tabs | — | verify_social |
+| Profiles | Follow/unfollow | profile | `POST .../follow/` | **done** | follow requests inbox | — | verify_social |
+| Profiles | Edit me profile | `/settings/profile` | `GET/PATCH /api/v1/me/profile/` | **partial** | avatar multipart | — | verify_social |
+| Discover | Live search | `/search` | `GET /api/v1/search/` | **done** (mock+live seam) | communities board | — | verify_student_life |
+| Flea | List via Discover | `/flea` | `GET /api/v1/flea/` | **partial** | exhibit/purchase/chat | deferred IA | verify_student_life |
+| Flea | Item detail | `/flea/products/:pk` | `GET .../products/<pk>/` | **partial** (read-only) | trade flows | — | verify_student_life |
+| Timetable | View/edit slots | `/timetable` | `/api/timetable/*` | **done** | other-user view | Bearer WS-A | verify_student_life + timetable Bearer |
+| Courses | Discover/search/detail/reviews | `/courses/*` | `/api/v1/courses/*` | **partial** | enroll/talk/write review | — | verify_student_life |
+| Coupons | Tab | — | — | **flagged** | business | featureFlags | — |
+| DM | Inbox/rooms | `/dm/*` | `/api/v1/dm/*` | **missing** | — | — | — |
+| Notifications | List | `/notifications` | `/api/v1/notifications/*` | **missing** | — | — | — |
+| Push | Token | Capacitor | `/api/push-token/` | **missing** | Bearer/v1 | WS-A later | — |
+| Orgs/events | — | `/orgs/*` | v1 orgs | **missing** | — | — | — |
+| Settings | Privacy/linked/blocked | `/settings/*` | partial v1 | **missing** | blocked HTML | — | — |
 
-## Non-v1 blockers for Bearer RN
+## Bearer allowlist (WS-A)
 
-- `/api/timetable/*`
-- `/api/push-token/`
-- `/report/<type>/<id>/`
-- Classic blocked-users HTML
+- `/api/v1/*` (existing)
+- `/api/timetable/*` (added; same CSRF rules — no global bypass)
+- Still **out**: `/api/push-token/`, `/report/*`, classic HTML

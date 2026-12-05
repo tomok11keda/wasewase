@@ -39,7 +39,7 @@ test('home uses infinite FlashList timeline', () => {
   assert.match(home, /useInfiniteQuery/);
   assert.match(home, /dedupeTimelinePosts/);
   assert.match(read('app/(tabs)/_layout.tsx'), /freezeOnBlur:\s*true/);
-  assert.match(read('app/(tabs)/discover.tsx'), /fetchMockDiscover/);
+  assert.match(read('app/(tabs)/discover.tsx'), /fetchSearch/);
   assert.ok(existsSync(join(root, 'src/api/timeline.ts')));
   assert.ok(existsSync(join(root, 'src/api/timelineTypes.ts')));
   assert.ok(existsSync(join(root, 'components/FeedSkeleton.tsx')));

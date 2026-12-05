@@ -44,6 +44,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ],
     'expo-secure-store',
     'expo-dev-client',
+    [
+      'expo-image-picker',
+      {
+        photosPermission:
+          'わせわせが投稿用の写真をライブラリから選べるようにします。',
+      },
+    ],
   ];
 
   return {
