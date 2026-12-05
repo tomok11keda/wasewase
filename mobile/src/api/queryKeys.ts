@@ -34,6 +34,8 @@ export const queryKeys = {
     ['course-offering', offeringId, userId] as const,
   courseReviews: (offeringId: number, userId: number | null) =>
     ['course-reviews', offeringId, userId] as const,
+  courseTalk: (roomId: number, userId: number | null) =>
+    ['course-talk', roomId, userId] as const,
   dmInbox: (userId: number | null, tab: string) =>
     ['dm-inbox', tab, userId] as const,
   dmRoom: (roomId: number, userId: number | null) =>
