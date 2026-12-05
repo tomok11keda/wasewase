@@ -187,6 +187,96 @@ export type CourseReviewsResponse = {
   reviews: CourseReview[];
 };
 
+export type CourseTalkMessage = {
+  id: number;
+  sender_id: number | null;
+  sender_name: string;
+  sender_initial?: string;
+  avatar_url?: string;
+  body: string;
+  created_at: string;
+  is_mine: boolean;
+  is_deleted?: boolean;
+  is_removed?: boolean;
+  enrollment_role?: string | null;
+  enrollment_label?: string | null;
+  sender_is_operator_verified?: boolean | null;
+  /** Client-only: optimistic send not yet reconciled. */
+  _pending?: boolean;
+  /** Client-only: send failed; show retry. */
+  _failed?: boolean;
+  /** Client-only: temp key before server id. */
+  _tempKey?: string;
+};
+
+export type CourseTalkRoom = {
+  id: number;
+  kind: 'course' | string;
+  name: string;
+  offering_id: number;
+  can_send: boolean;
+  membership_status: string;
+  latest_id: number;
+  member_count: number;
+};
+
+export type CourseTalkPayload = {
+  ok: boolean;
+  joined: boolean;
+  joined_now: boolean;
+  offering: CourseOfferingCard;
+  viewer_enrollment: string | null;
+  room: CourseTalkRoom;
+  messages: CourseTalkMessage[];
+  has_more?: boolean;
+  next_before?: number | null;
+};
+
+export type CourseTalkMessagesPage = {
+  ok: boolean;
+  messages: CourseTalkMessage[];
+  latest_id?: number;
+  can_send?: boolean;
+  has_more?: boolean;
+  next_before?: number | null;
+};
+
+export type CourseTalkSendResult = {
+  ok: boolean;
+  message: CourseTalkMessage;
+};
+
+export type CourseEnrollResult = {
+  ok: boolean;
+  offering: CourseOfferingCard;
+  slot: TimetableSlotEntry | null;
+};
+
+export type CourseUnenrollResult = {
+  ok: boolean;
+  offering: CourseOfferingCard;
+};
+
+export type CourseLeaveTalkResult = {
+  ok: boolean;
+  left: boolean;
+};
+
+export type CourseReviewPostResult = {
+  ok: boolean;
+  review: CourseReview;
+  summary: CourseReviewSummary;
+};
+
+export type CourseReviewInput = {
+  overall_rating: number;
+  difficulty_rating: number;
+  workload_rating: number;
+  attendance_rating: number;
+  exam_rating: number;
+  comment?: string;
+};
+
 export type SearchResultRow =
   | {
       kind: 'user';
@@ -926,10 +1016,33 @@ export async function mockCoursesSearch(
   return { ok: true, results };
 }
 
-export async function mockCourseOfferingDetail(
-  offeringId: number
-): Promise<CourseOfferingDetailResponse> {
-  await delay();
+function reviewSummaryFor(offeringId: number): CourseReviewSummary {
+  const reviews = MOCK_REVIEWS.filter((r) => r.offering_id === offeringId);
+  if (reviews.length === 0) {
+    return {
+      count: 0,
+      overall: null,
+      difficulty: null,
+      workload: null,
+      attendance: null,
+      exam: null,
+    };
+  }
+  const avg = (key: keyof CourseReview) => {
+    const vals = reviews.map((r) => Number(r[key]));
+    return Math.round((vals.reduce((s, v) => s + v, 0) / vals.length) * 10) / 10;
+  };
+  return {
+    count: reviews.length,
+    overall: avg('overall_rating'),
+    difficulty: avg('difficulty_rating'),
+    workload: avg('workload_rating'),
+    attendance: avg('attendance_rating'),
+    exam: avg('exam_rating'),
+  };
+}
+
+function requireOffering(offeringId: number): CourseOfferingCard {
   const offering = MOCK_OFFERINGS.find((o) => o.id === offeringId);
   if (!offering) {
     throw Object.assign(new Error('授業が見つかりません'), {
@@ -937,26 +1050,22 @@ export async function mockCourseOfferingDetail(
       code: 'not_found',
     });
   }
-  const reviews = MOCK_REVIEWS.filter((r) => r.offering_id === offeringId);
-  const overall =
-    reviews.length > 0
-      ? Math.round(
-          (reviews.reduce((s, r) => s + r.overall_rating, 0) / reviews.length) *
-            10
-        ) / 10
-      : null;
+  return offering;
+}
+
+export async function mockCourseOfferingDetail(
+  offeringId: number
+): Promise<CourseOfferingDetailResponse> {
+  await delay();
+  const offering = requireOffering(offeringId);
+  const enrolled =
+    offering.viewer_enrollment === 'current' ||
+    offering.viewer_enrollment === 'past';
   return {
     ok: true,
-    offering,
-    review_summary: {
-      count: reviews.length,
-      overall,
-      difficulty: null,
-      workload: null,
-      attendance: null,
-      exam: null,
-    },
-    can_review: true,
+    offering: { ...offering },
+    review_summary: reviewSummaryFor(offeringId),
+    can_review: enrolled,
   };
 }
 
@@ -964,12 +1073,288 @@ export async function mockCourseReviews(
   offeringId: number
 ): Promise<CourseReviewsResponse> {
   await delay();
-  const reviews = MOCK_REVIEWS.filter((r) => r.offering_id === offeringId);
-  const detail = await mockCourseOfferingDetail(offeringId);
+  requireOffering(offeringId);
   return {
     ok: true,
-    summary: detail.review_summary,
-    reviews,
+    summary: reviewSummaryFor(offeringId),
+    reviews: MOCK_REVIEWS.filter((r) => r.offering_id === offeringId).map(
+      (r) => ({ ...r })
+    ),
+  };
+}
+
+export async function mockEnrollCourseOffering(
+  offeringId: number,
+  input: { slot_key?: string; add_meeting?: boolean } = {}
+): Promise<CourseEnrollResult> {
+  await delay(90);
+  const offering = requireOffering(offeringId);
+  const wasEnrolled = offering.viewer_enrollment === 'current';
+  if (!wasEnrolled) {
+    offering.viewer_enrollment = 'current';
+    offering.enrollment_count = (offering.enrollment_count || 0) + 1;
+  }
+  const slotKey =
+    (input.slot_key || '').trim() ||
+    offering.slot_key ||
+    offering.meetings?.[0]?.slot_key ||
+    null;
+  let slot: TimetableSlotEntry | null = null;
+  if (slotKey) {
+    slot = {
+      slot_key: slotKey,
+      name: offering.title,
+      room: offering.room || '',
+      credits: offering.credits || '',
+      memo: '',
+      offering_id: offering.id,
+    };
+    mockSlots[slotKey] = slot;
+  } else if (input.add_meeting) {
+    // No meeting slot — enroll still succeeds without timetable write.
+    slot = null;
+  }
+  return { ok: true, offering: { ...offering }, slot };
+}
+
+export async function mockUnenrollCourseOffering(
+  offeringId: number
+): Promise<CourseUnenrollResult> {
+  await delay(90);
+  const offering = requireOffering(offeringId);
+  if (offering.viewer_enrollment === 'current') {
+    offering.viewer_enrollment = null;
+    offering.enrollment_count = Math.max(0, (offering.enrollment_count || 1) - 1);
+  }
+  for (const [key, entry] of Object.entries(mockSlots)) {
+    if (entry.offering_id === offeringId) {
+      delete mockSlots[key];
+    }
+  }
+  return { ok: true, offering: { ...offering } };
+}
+
+type TalkStore = {
+  room: CourseTalkRoom;
+  messages: CourseTalkMessage[];
+  member: boolean;
+};
+
+const talkStores = new Map<number, TalkStore>();
+let nextTalkMessageId = 9100;
+
+function talkRoomIdFor(offeringId: number): number {
+  return 9000 + offeringId;
+}
+
+function seedTalk(offeringId: number): TalkStore {
+  const roomId = talkRoomIdFor(offeringId);
+  let store = talkStores.get(roomId);
+  if (store) return store;
+  const offering = requireOffering(offeringId);
+  const seed: CourseTalkMessage[] = [
+    {
+      id: nextTalkMessageId++,
+      sender_id: 42,
+      sender_name: '佐藤 美咲',
+      sender_initial: '佐',
+      avatar_url: '',
+      body: '来週のレポート、どこまで進んでますか？',
+      created_at: new Date(Date.now() - 3_600_000).toISOString(),
+      is_mine: false,
+      enrollment_role: 'current',
+      enrollment_label: '履修中',
+    },
+    {
+      id: nextTalkMessageId++,
+      sender_id: 44,
+      sender_name: '鈴木 ゆき',
+      sender_initial: '鈴',
+      avatar_url: '',
+      body: '第3章まで終わったよ。スライドの図が分かりやすい！',
+      created_at: new Date(Date.now() - 1_800_000).toISOString(),
+      is_mine: false,
+      enrollment_role: 'current',
+      enrollment_label: '履修中',
+    },
+  ];
+  store = {
+    room: {
+      id: roomId,
+      kind: 'course',
+      name: `${offering.title}｜${offering.instructor}｜${offering.schedule_label}`,
+      offering_id: offeringId,
+      can_send: true,
+      membership_status: 'member',
+      latest_id: seed.at(-1)?.id ?? 0,
+      member_count: 12,
+    },
+    messages: seed,
+    member: true,
+  };
+  talkStores.set(roomId, store);
+  return store;
+}
+
+function talkPage(
+  store: TalkStore,
+  before?: number
+): { messages: CourseTalkMessage[]; has_more: boolean; next_before: number | null } {
+  const PAGE = 20;
+  const pool =
+    before != null && before > 0
+      ? store.messages.filter((m) => m.id < before)
+      : store.messages;
+  const slice = pool.slice(-PAGE);
+  const hasMore = pool.length > PAGE;
+  return {
+    messages: slice.map((m) => ({ ...m })),
+    has_more: hasMore,
+    next_before: hasMore ? slice[0]?.id ?? null : null,
+  };
+}
+
+export async function mockOpenCourseTalk(
+  offeringId: number
+): Promise<CourseTalkPayload> {
+  await delay(80);
+  const offering = requireOffering(offeringId);
+  const store = seedTalk(offeringId);
+  store.member = true;
+  store.room.can_send = true;
+  store.room.membership_status = 'member';
+  const page = talkPage(store);
+  return {
+    ok: true,
+    joined: true,
+    joined_now: false,
+    offering: { ...offering },
+    viewer_enrollment: offering.viewer_enrollment ?? null,
+    room: { ...store.room, latest_id: store.messages.at(-1)?.id ?? 0 },
+    messages: page.messages,
+    has_more: page.has_more,
+    next_before: page.next_before,
+  };
+}
+
+export async function mockLeaveCourseTalk(
+  offeringId: number
+): Promise<CourseLeaveTalkResult> {
+  await delay(60);
+  requireOffering(offeringId);
+  const store = talkStores.get(talkRoomIdFor(offeringId));
+  if (!store || !store.member) {
+    return { ok: true, left: false };
+  }
+  store.member = false;
+  store.room.can_send = false;
+  store.room.membership_status = 'left';
+  return { ok: true, left: true };
+}
+
+export async function mockCourseTalkMessages(
+  roomId: number,
+  opts?: { before?: number }
+): Promise<CourseTalkMessagesPage> {
+  await delay(50);
+  const store = talkStores.get(roomId);
+  if (!store || !store.member) {
+    throw Object.assign(new Error('forbidden'), {
+      status: 403,
+      code: 'forbidden',
+    });
+  }
+  const page = talkPage(store, opts?.before);
+  return {
+    ok: true,
+    messages: page.messages,
+    latest_id: store.messages.at(-1)?.id ?? 0,
+    can_send: store.room.can_send,
+    has_more: page.has_more,
+    next_before: page.next_before,
+  };
+}
+
+export async function mockSendCourseTalkMessage(
+  roomId: number,
+  body: string
+): Promise<CourseTalkSendResult> {
+  await delay(70);
+  const store = talkStores.get(roomId);
+  if (!store || !store.member) {
+    throw Object.assign(new Error('forbidden'), {
+      status: 403,
+      code: 'forbidden',
+    });
+  }
+  const trimmed = body.trim();
+  if (!trimmed) {
+    throw Object.assign(new Error('empty_body'), {
+      status: 400,
+      code: 'empty_body',
+    });
+  }
+  const offering = MOCK_OFFERINGS.find((o) => o.id === store.room.offering_id);
+  const role = offering?.viewer_enrollment ?? null;
+  const message: CourseTalkMessage = {
+    id: nextTalkMessageId++,
+    sender_id: 1,
+    sender_name: 'デモ太郎',
+    sender_initial: 'デ',
+    avatar_url: '',
+    body: trimmed,
+    created_at: new Date().toISOString(),
+    is_mine: true,
+    enrollment_role: role,
+    enrollment_label:
+      role === 'current' ? '履修中' : role === 'past' ? '履修済み' : null,
+  };
+  store.messages.push(message);
+  store.room.latest_id = message.id;
+  return { ok: true, message };
+}
+
+export async function mockPostCourseReview(
+  offeringId: number,
+  input: CourseReviewInput
+): Promise<CourseReviewPostResult> {
+  await delay(100);
+  const offering = requireOffering(offeringId);
+  if (
+    offering.viewer_enrollment !== 'current' &&
+    offering.viewer_enrollment !== 'past'
+  ) {
+    throw Object.assign(new Error('enrollment_required'), {
+      status: 403,
+      code: 'enrollment_required',
+    });
+  }
+  const clamp = (n: number) => Math.min(5, Math.max(1, Math.round(n) || 1));
+  const existing = MOCK_REVIEWS.find(
+    (r) => r.offering_id === offeringId && r.is_own
+  );
+  const review: CourseReview = {
+    id: existing?.id ?? MOCK_REVIEWS.length + 1,
+    offering_id: offeringId,
+    overall_rating: clamp(input.overall_rating),
+    difficulty_rating: clamp(input.difficulty_rating),
+    workload_rating: clamp(input.workload_rating),
+    attendance_rating: clamp(input.attendance_rating),
+    exam_rating: clamp(input.exam_rating),
+    comment: (input.comment || '').trim(),
+    updated_at: new Date().toISOString(),
+    is_own: true,
+  };
+  if (existing) {
+    Object.assign(existing, review);
+  } else {
+    MOCK_REVIEWS.unshift(review);
+  }
+  offering.viewer_has_review = true;
+  return {
+    ok: true,
+    review: { ...review },
+    summary: reviewSummaryFor(offeringId),
   };
 }
 
@@ -1002,4 +1387,6 @@ export function resetMockTimetable(): void {
     },
   };
   mockTimetablePublic = false;
+  talkStores.clear();
+  nextTalkMessageId = 9100;
 }
