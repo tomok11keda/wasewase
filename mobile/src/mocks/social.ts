@@ -85,19 +85,22 @@ export function findMockCreatedPost(postId: number): TimelinePost | null {
 export async function mockCreateTimelinePost(input: {
   body: string;
   image?: ComposeImageAsset | null;
+  quoted_post_id?: number | null;
 }): Promise<TimelinePost> {
   await delay(40);
   const trimmed = input.body.trim();
-  if (!trimmed && !input.image?.uri) {
+  if (!trimmed && !input.image?.uri && input.quoted_post_id == null) {
     throw Object.assign(new Error('validation_failed'), {
       status: 400,
       code: 'validation_failed',
     });
   }
   const profile = meProfile.profile;
+  const quotePrefix =
+    input.quoted_post_id != null ? `❝ 引用 #${input.quoted_post_id}\n` : '';
   const post: TimelinePost = {
     id: ++nextCreatedId,
-    body: trimmed || '（画像）',
+    body: quotePrefix + (trimmed || '（画像）'),
     created_at: new Date().toISOString(),
     course_name: '',
     professor_name: '',
@@ -200,7 +203,7 @@ export async function mockFetchMeProfile(): Promise<MeProfilePayload> {
 }
 
 export async function mockPatchMeProfile(
-  patch: MeProfilePatch
+  patch: MeProfilePatch & { avatar_uri?: string | null }
 ): Promise<MeProfilePayload> {
   await delay(40);
   const next = { ...meProfile.profile };
@@ -228,7 +231,114 @@ export async function mockPatchMeProfile(
   if (typeof patch.grade === 'string') {
     next.grade = patch.grade;
   }
+  if (typeof patch.avatar_uri === 'string' && patch.avatar_uri) {
+    next.avatar_url = patch.avatar_uri;
+  }
   next.department_grade = [next.department, next.grade].filter(Boolean).join(' ');
   meProfile = { ok: true, profile: next };
   return mockFetchMeProfile();
+}
+
+const bookmarkStore = new Map<number, boolean>();
+const blockStore = new Map<number, boolean>();
+
+export async function mockToggleBookmark(
+  postId: number
+): Promise<{ ok: true; bookmarked: boolean }> {
+  await delay(30);
+  const next = !bookmarkStore.get(postId);
+  bookmarkStore.set(postId, next);
+  return { ok: true, bookmarked: next };
+}
+
+export function getMockBookmark(postId: number): boolean {
+  return Boolean(bookmarkStore.get(postId));
+}
+
+export async function mockFetchProfileBookmarks(
+  profileId: number
+): Promise<{ ok: true; posts: TimelinePost[]; meta: Record<string, unknown> }> {
+  await delay(40);
+  if (profileId !== 1) {
+    throw Object.assign(new Error('forbidden'), { status: 403, code: 'forbidden' });
+  }
+  const posts = [
+    ...getMockCreatedPosts(),
+    ...mapFeedAuthorPosts(42),
+  ]
+    .filter((p) => bookmarkStore.get(p.id))
+    .map((p) => ({ ...p, user_has_bookmarked: true }));
+  // Seed one bookmark when empty so the screen is demonstrable offline.
+  if (!posts.length) {
+    const seed = mapFeedAuthorPosts(42)[0];
+    if (seed) {
+      bookmarkStore.set(seed.id, true);
+      return {
+        ok: true,
+        posts: [{ ...seed, user_has_bookmarked: true }],
+        meta: {},
+      };
+    }
+  }
+  return { ok: true, posts, meta: {} };
+}
+
+export async function mockToggleBlock(
+  profileId: number
+): Promise<{ ok: true; is_blocked: boolean }> {
+  await delay(30);
+  if (profileId === 1) {
+    throw Object.assign(new Error('own_user'), { status: 400, code: 'own_user' });
+  }
+  const next = !blockStore.get(profileId);
+  blockStore.set(profileId, next);
+  return { ok: true, is_blocked: next };
+}
+
+export function getMockBlock(profileId: number): boolean {
+  return Boolean(blockStore.get(profileId));
+}
+
+export async function mockFetchQuotePreview(
+  postId: number
+): Promise<{ ok: true; quoted_post: TimelinePost }> {
+  await delay(30);
+  const fromCreated = findMockCreatedPost(postId);
+  const fromFeed = MOCK_HOME_FEED.find((p) => p.id === postId);
+  if (fromCreated) {
+    return { ok: true, quoted_post: fromCreated };
+  }
+  if (!fromFeed) {
+    throw Object.assign(new Error('not_quotable'), {
+      status: 404,
+      code: 'not_quotable',
+    });
+  }
+  return {
+    ok: true,
+    quoted_post: {
+      id: fromFeed.id,
+      body: fromFeed.body,
+      created_at: new Date().toISOString(),
+      course_name: '',
+      professor_name: '',
+      faculty: '',
+      image_url: null,
+      like_count: fromFeed.likeCount,
+      comment_count: fromFeed.commentCount,
+      quote_count: 0,
+      view_count: 0,
+      user_has_liked: false,
+      user_has_bookmarked: false,
+      can_delete: false,
+      author: {
+        id: fromFeed.author.id,
+        username: fromFeed.author.handle,
+        display_name: fromFeed.author.displayName,
+        avatar_url: '',
+        initial: fromFeed.author.initial,
+        is_operator_verified: false,
+      },
+    },
+  };
 }

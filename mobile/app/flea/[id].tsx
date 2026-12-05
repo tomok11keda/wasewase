@@ -15,6 +15,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { ApiClientError } from '@/src/api/client';
 import {
+  deleteListing,
   purchaseErrorMessage,
   purchaseProduct,
   startChat,
@@ -96,7 +97,27 @@ export default function FleaProductScreen() {
     },
   });
 
-  const busy = purchaseMutation.isPending || chatMutation.isPending;
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteListing(productId),
+    onSuccess: async () => {
+      setActionError(null);
+      await queryClient.invalidateQueries({ queryKey: ['flea-list'] });
+      router.replace('/(tabs)/discover');
+    },
+    onError: (err: Error) => {
+      const code = err instanceof ApiClientError ? err.code : err.message;
+      setActionError(
+        code === 'has_active_trade' || code === 'pending'
+          ? '取引中の商品は削除できません。'
+          : '削除できませんでした。'
+      );
+    },
+  });
+
+  const busy =
+    purchaseMutation.isPending ||
+    chatMutation.isPending ||
+    deleteMutation.isPending;
 
   const onPurchase = () => {
     if (!requireAuth() || !product?.can_purchase || busy) return;
@@ -113,6 +134,18 @@ export default function FleaProductScreen() {
     if (!requireAuth() || busy) return;
     if (!(product?.can_negotiate || product?.can_contact_seller)) return;
     chatMutation.mutate();
+  };
+
+  const onDelete = () => {
+    if (!requireAuth() || !product?.can_delete || busy) return;
+    Alert.alert('出品を削除', 'この出品を削除しますか？元に戻せません。', [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除する',
+        style: 'destructive',
+        onPress: () => deleteMutation.mutate(),
+      },
+    ]);
   };
 
   if (!Number.isFinite(productId) || productId <= 0) {
@@ -252,6 +285,17 @@ export default function FleaProductScreen() {
                 </Text>
               </Pressable>
             ) : null}
+            {product.can_delete ? (
+              <Pressable
+                style={[styles.dangerBtn, busy && styles.btnDisabled]}
+                onPress={onDelete}
+                disabled={busy}
+              >
+                <Text style={styles.dangerBtnText}>
+                  {deleteMutation.isPending ? '削除中…' : '出品を削除'}
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <Text style={styles.hint}>
@@ -339,6 +383,15 @@ const styles = StyleSheet.create({
     backgroundColor: brand.surface,
   },
   outlineBtnText: { color: brand.wine, fontWeight: '700', fontSize: 16 },
+  dangerBtn: {
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.danger,
+    paddingVertical: spacing.md,
+    borderRadius: radii.sm,
+    alignItems: 'center',
+    backgroundColor: brand.surface,
+  },
+  dangerBtnText: { color: brand.danger, fontWeight: '700', fontSize: 16 },
   secondaryBtn: {
     marginTop: spacing.sm,
     backgroundColor: brand.wineSoft,

@@ -10,12 +10,17 @@ import { apiConfig } from '@/src/api/config';
 import {
   mockCompleteHandover,
   mockConfirmTrade,
+  mockCreateListing,
+  mockDeleteListing,
+  mockFetchExhibitMeta,
   mockFetchTradeInbox,
   mockFetchTradeMessages,
   mockFetchTradeRoom,
   mockPurchaseProduct,
   mockSendTradeMessage,
   mockStartProductChat,
+  type CreateListingInput,
+  type ExhibitMetaPayload,
   type TradeChatMessage,
   type TradeChatRoom,
   type TradeInboxResponse,
@@ -24,6 +29,7 @@ import {
   mockFleaList,
   mockFleaProduct,
   type FleaListResponse,
+  type FleaProductCard,
   type FleaProductDetail,
 } from '@/src/mocks/studentLife';
 
@@ -31,8 +37,65 @@ function useMock(): boolean {
   return apiConfig.useNativeAuthMock || !apiConfig.allowLiveNetwork;
 }
 
-export type { FleaListResponse, FleaProductDetail };
-export type { TradeChatMessage, TradeChatRoom, TradeInboxResponse };
+export type { FleaListResponse, FleaProductCard, FleaProductDetail };
+export type {
+  CreateListingInput,
+  ExhibitMetaPayload,
+  TradeChatMessage,
+  TradeChatRoom,
+  TradeInboxResponse,
+};
+
+export async function fetchExhibitMeta(
+  options?: { signal?: AbortSignal }
+): Promise<ExhibitMetaPayload> {
+  if (useMock()) {
+    return mockFetchExhibitMeta();
+  }
+  return apiRequest<ExhibitMetaPayload>({
+    method: 'GET',
+    path: '/api/v1/flea/products/',
+    signal: options?.signal,
+  });
+}
+
+export async function createListing(
+  input: CreateListingInput
+): Promise<{ ok: true; product: FleaProductCard }> {
+  if (useMock()) {
+    return mockCreateListing(input);
+  }
+  const form = new FormData();
+  form.append('name', input.name);
+  form.append('price', String(input.price));
+  form.append('handover_campus', input.handover_campus);
+  if (input.description) form.append('description', input.description);
+  if (input.course_name) form.append('course_name', input.course_name);
+  if (input.professor_name) form.append('professor_name', input.professor_name);
+  if (input.faculty) form.append('faculty', input.faculty);
+  if (input.image?.uri) {
+    form.append('image', {
+      uri: input.image.uri,
+      name: input.image.name || 'product.jpg',
+      type: input.image.type || 'image/jpeg',
+    } as unknown as Blob);
+  }
+  return apiRequest<{ ok: true; product: FleaProductCard }>({
+    method: 'POST',
+    path: '/api/v1/flea/products/',
+    formData: form,
+  });
+}
+
+export async function deleteListing(pk: number): Promise<{ ok: true }> {
+  if (useMock()) {
+    return mockDeleteListing(pk);
+  }
+  return apiRequest<{ ok: true }>({
+    method: 'POST',
+    path: `/api/v1/flea/products/${pk}/delete/`,
+  });
+}
 
 export async function fetchFleaList(
   params: { q?: string; feed?: string } = {},

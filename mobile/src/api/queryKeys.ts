@@ -52,4 +52,17 @@ export const queryKeys = {
     ['notifications', userId] as const,
   notifUnread: (userId: number | null) =>
     ['notif-unread', userId] as const,
+  meOrganizations: (userId: number | null) =>
+    ['me-organizations', userId] as const,
+  organization: (slug: string, userId: number | null) =>
+    ['organization', slug, userId] as const,
+  organizationPosts: (slug: string, userId: number | null) =>
+    ['organization-posts', slug, userId] as const,
+  organizationEvents: (slug: string, userId: number | null) =>
+    ['organization-events', slug, userId] as const,
+  organizationChat: (roomId: number, userId: number | null) =>
+    ['organization-chat', roomId, userId] as const,
+  profileBookmarks: (profileId: number, userId: number | null) =>
+    ['profile-bookmarks', profileId, userId] as const,
+  fleaExhibitMeta: () => ['flea-exhibit-meta'] as const,
 };

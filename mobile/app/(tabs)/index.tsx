@@ -268,9 +268,17 @@ export default function HomeScreen() {
         <Text style={styles.authMeta}>{authLabel}</Text>
         <View style={styles.authRow}>
           {status === 'authenticated' ? (
-            <Pressable onPress={() => void logout()} style={styles.authBtn}>
-              <Text style={styles.authBtnText}>ログアウト</Text>
-            </Pressable>
+            <>
+              <Pressable
+                onPress={() => router.push('/settings')}
+                style={styles.authBtn}
+              >
+                <Text style={styles.authBtnText}>設定</Text>
+              </Pressable>
+              <Pressable onPress={() => void logout()} style={styles.authBtn}>
+                <Text style={styles.authBtnText}>ログアウト</Text>
+              </Pressable>
+            </>
           ) : (
             <Pressable
               onPress={() => router.push('/login')}

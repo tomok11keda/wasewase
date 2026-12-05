@@ -20,7 +20,7 @@ import type { SearchResultRow } from '@/src/mocks/studentLife';
 
 const TABS: { key: SearchTab; label: string }[] = [
   { key: 'all', label: 'すべて' },
-  { key: 'users', label: 'ユーザー' },
+  { key: 'users', label: 'ユーザー・団体' },
   { key: 'latest', label: '投稿' },
   { key: 'products', label: 'フリマ' },
   { key: 'courses', label: '授業' },
@@ -28,6 +28,8 @@ const TABS: { key: SearchTab; label: string }[] = [
 
 function resultKey(item: SearchResultRow, index: number): string {
   if (item.kind === 'user' && item.user) return `user-${item.user.id}`;
+  if (item.kind === 'organization' && item.organization)
+    return `org-${item.organization.id}`;
   if (item.kind === 'post' && item.post) return `post-${item.post.id}`;
   if (item.kind === 'product' && item.product) return `product-${item.product.id}`;
   if (item.kind === 'offering' && item.offering)
@@ -53,7 +55,7 @@ export default function DiscoverScreen() {
   const results = useMemo(
     () =>
       (searchQuery.data?.results ?? []).filter((row) =>
-        ['user', 'post', 'product', 'offering'].includes(row.kind)
+        ['user', 'organization', 'post', 'product', 'offering'].includes(row.kind)
       ),
     [searchQuery.data]
   );
@@ -61,6 +63,10 @@ export default function DiscoverScreen() {
   const onPressRow = useCallback((item: SearchResultRow) => {
     if (item.kind === 'user' && item.user?.id) {
       router.push(`/users/${item.user.id}`);
+      return;
+    }
+    if (item.kind === 'organization' && item.organization?.slug) {
+      router.push(`/organizations/${item.organization.slug}`);
       return;
     }
     if (item.kind === 'post' && item.post?.id) {
@@ -100,15 +106,29 @@ export default function DiscoverScreen() {
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>見つける</Text>
-          <Pressable
-            onPress={() => router.push('/flea/trades')}
-            accessibilityRole="link"
-          >
-            <Text style={styles.tradesLink}>取引</Text>
-          </Pressable>
+          <View style={styles.headerLinks}>
+            <Pressable
+              onPress={() => router.push('/organizations')}
+              accessibilityRole="link"
+            >
+              <Text style={styles.tradesLink}>団体</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/flea/exhibit')}
+              accessibilityRole="link"
+            >
+              <Text style={styles.tradesLink}>出品</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => router.push('/flea/trades')}
+              accessibilityRole="link"
+            >
+              <Text style={styles.tradesLink}>取引</Text>
+            </Pressable>
+          </View>
         </View>
         <Text style={styles.lead}>
-          ユーザー・投稿・フリマ・授業をまとめて検索
+          ユーザー・団体・投稿・フリマ・授業をまとめて検索
         </Text>
         <TextInput
           style={styles.input}
@@ -147,7 +167,7 @@ export default function DiscoverScreen() {
       {deferredQ.length === 0 ? (
         <View style={styles.emptyWrap}>
           <Text style={styles.empty}>
-            検索するとユーザー・投稿・商品・授業が表示されます
+            検索するとユーザー・団体・投稿・商品・授業が表示されます
           </Text>
           <Text style={styles.hint}>モック例: 「ミクロ」「佐藤」「ハブ」</Text>
         </View>
@@ -184,6 +204,8 @@ function kindLabel(kind: string): string {
   switch (kind) {
     case 'user':
       return 'ユーザー';
+    case 'organization':
+      return '団体';
     case 'post':
       return '投稿';
     case 'product':
@@ -197,6 +219,7 @@ function kindLabel(kind: string): string {
 
 function rowTitle(item: SearchResultRow): string {
   if (item.kind === 'user') return item.user.display_name || item.user.username;
+  if (item.kind === 'organization') return item.organization.name;
   if (item.kind === 'post') return item.post.body;
   if (item.kind === 'product') return item.product.name;
   if (item.kind === 'offering') return item.offering.title;
@@ -207,6 +230,9 @@ function rowMeta(item: SearchResultRow): string {
   if (item.kind === 'user') {
     const dept = item.user.department || '';
     return `@${item.user.username}${dept ? ` · ${dept}` : ''}`;
+  }
+  if (item.kind === 'organization') {
+    return `/${item.organization.slug}${item.organization.is_verified ? ' · 認証' : ''}`;
   }
   if (item.kind === 'post') {
     return item.post.author?.display_name || '投稿';
@@ -237,6 +263,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   title: { ...typography.title, color: brand.ink },
+  headerLinks: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   tradesLink: { ...typography.meta, color: brand.wine, fontWeight: '700' },
   lead: { ...typography.meta, color: brand.muted },
   input: {
