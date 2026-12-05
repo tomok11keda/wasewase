@@ -19,6 +19,8 @@ test('one-click script refuses production DB and starts LAN Django + Expo Go', (
   assert.match(sh, /AUTH_DB_OK/);
   assert.match(sh, /LOGIN_FLOW_OK/);
   assert.match(sh, /expo start --go --lan/);
+  assert.match(sh, /expo start --dev-client --lan/);
+  assert.match(sh, /WASE_EXPO_MODE/);
   assert.match(sh, /LOGIN_API_PROBE/);
   assert.match(sh, /IPHONE_READY/);
   assert.doesNotMatch(sh, /onrender\.com/);
@@ -48,10 +50,13 @@ test('seed + prepare use demo credentials matching login UI', () => {
 
 test('docs and npm scripts expose one or two commands', () => {
   assert.ok(existsSync(join(repo, 'docs/IPHONE_ONECLICK.md')));
+  assert.ok(existsSync(join(repo, 'docs/IPHONE_DEV_BUILD.md')));
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.scripts['dev:iphone:api'], 'bash scripts/dev_iphone_api.sh');
+  assert.match(pkg.scripts['dev:iphone:client'] || '', /WASE_EXPO_MODE=client/);
   const rootPkg = JSON.parse(readRepo('package.json'));
   assert.match(rootPkg.scripts['dev:iphone:api'], /dev_iphone_api\.sh/);
+  assert.match(rootPkg.scripts['dev:iphone:client'] || '', /WASE_EXPO_MODE=client/);
 });
 
 console.log('oneclick verify OK');
