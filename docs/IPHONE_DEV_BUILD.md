@@ -86,6 +86,8 @@ Development Build は **EAS Update / OTA を使いません**。
   `3367bca4-a9ea-4131-8598-6a92bc6d2b62` を固定（env で上書き可）
 - `expo-updates` を依存に入れない（EAS が自動追加したら `npm uninstall expo-updates` で戻す）
 - `ITSAppUsesNonExemptEncryption: false`（標準 TLS のみ・輸出コンプライアンス質問スキップ）
+- **`expo-dev-client` は SDK 58 系の `~58.0.x` を使う**（古い `~6.0.x` は RN 0.88 で削除された `RCTCxxBridge` を参照し Xcode が落ちる）
+- `version` は数値のみ（`2.0.0`）。`2.0.0-dev` は Apple の CFBundleShortVersionString 非準拠
 
 ```bash
 cd mobile

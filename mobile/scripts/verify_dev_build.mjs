@@ -24,8 +24,14 @@ test('bundleIdentifier is com.wasewase.app.rn only', () => {
 test('expo-dev-client is a dependency and a config plugin', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.dependencies['expo-dev-client']);
+  // SDK 58 uses 58.x packages — 6.x still ships RCTCxxBridge swizzles that
+  // fail against React Native 0.88 (legacy arch symbols removed).
+  assert.match(pkg.dependencies['expo-dev-client'], /^~?58\./);
+  assert.doesNotMatch(pkg.dependencies['expo-dev-client'], /^~?6\./);
   const cfg = read('app.config.ts');
   assert.match(cfg, /'expo-dev-client'/);
+  assert.match(cfg, /version:\s*'2\.0\.0'/);
+  assert.doesNotMatch(cfg, /version:\s*'2\.0\.0-dev'/);
 });
 
 test('eas development profile is device Dev Client', () => {
