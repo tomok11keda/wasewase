@@ -11,8 +11,12 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, spacing, typography } from '@/constants/theme';
+import { apiConfig } from '@/src/api/config';
 import { LOCAL_AUTH_DEMO } from '@/src/auth/localAuthMock';
 import { useAuth } from '@/src/auth/AuthProvider';
+
+const liveApi =
+  apiConfig.allowLiveNetwork && !apiConfig.useNativeAuthMock;
 
 export default function LoginScreen() {
   const { login, status, errorMessage, pendingToken, clearError } = useAuth();
@@ -40,7 +44,11 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.safe}>
       <View style={styles.hero}>
         <Text style={styles.brand}>わせわせ</Text>
-        <Text style={styles.sub}>ネイティブログイン（ローカルモック）</Text>
+        <Text style={styles.sub}>
+          {liveApi
+            ? `実APIログイン（${apiConfig.apiBaseUrl}）`
+            : 'ネイティブログイン（ローカルモック）'}
+        </Text>
       </View>
 
       <View style={styles.form}>
@@ -91,7 +99,9 @@ export default function LoginScreen() {
         </Pressable>
 
         <Text style={styles.demo}>
-          デモ: {LOCAL_AUTH_DEMO.email} / {LOCAL_AUTH_DEMO.password}
+          {liveApi ? '開発アカウント' : 'デモ'}: {LOCAL_AUTH_DEMO.email} /{' '}
+          {LOCAL_AUTH_DEMO.password}
+          {liveApi ? '\n（seed と同じ資格情報）' : ''}
         </Text>
       </View>
     </SafeAreaView>

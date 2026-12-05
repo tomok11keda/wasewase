@@ -12,8 +12,8 @@
  */
 
 const base = (process.env.EXPO_PUBLIC_API_BASE_URL || '').replace(/\/$/, '');
-const email = process.env.SMOKE_EMAIL || '';
-const password = process.env.SMOKE_PASSWORD || '';
+const email = process.env.SMOKE_EMAIL || 'demo@waseda.jp';
+const password = process.env.SMOKE_PASSWORD || 'demo-pass-123';
 
 const BLOCKED = ['wasewase.onrender.com', 'wasewase.com', 'www.wasewase.com'];
 

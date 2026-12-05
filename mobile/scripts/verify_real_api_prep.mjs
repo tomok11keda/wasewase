@@ -24,6 +24,7 @@ test('iphone django helper prefers phase5/phase4 tips', () => {
   assert.match(sh, /rn-phase5|rn-phase4|rn-phase3/);
   assert.match(sh, /WASE_NATIVE_JWT_AUTH_ENABLED=1/);
   assert.match(sh, /0\.0\.0\.0:8000/);
+  assert.match(sh, /prepare_iphone_dev_db/);
 });
 
 test('docs and eas keep production live network off by default', () => {
