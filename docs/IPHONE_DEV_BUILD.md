@@ -77,6 +77,29 @@ EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=false
 
 ---
 
+## EAS Build 注意（OTA なし）
+
+Development Build は **EAS Update / OTA を使いません**。
+
+- `eas.json` の `build.*.channel` は **置かない**（channel があると `expo-updates` と `updates.url` が必須になり、dynamic `app.config.ts` では EAS の自動追記に失敗する）
+- `app.config.ts` は `updates.enabled: false`、`extra.eas.projectId` に  
+  `3367bca4-a9ea-4131-8598-6a92bc6d2b62` を固定（env で上書き可）
+- `expo-updates` を依存に入れない（EAS が自動追加したら `npm uninstall expo-updates` で戻す）
+- `ITSAppUsesNonExemptEncryption: false`（標準 TLS のみ・輸出コンプライアンス質問スキップ）
+
+```bash
+cd mobile
+# もし expo-updates が誤って入っていたら:
+npm uninstall expo-updates
+# 設定確認
+npx expo config --type public
+eas build --profile development --platform ios --non-interactive
+```
+
+（`--non-interactive` は資格情報が揃っている場合。初回は対話でも可。エージェントは送信しない。）
+
+---
+
 ## セーフティ
 
 | 禁止 | 理由 |

@@ -36,6 +36,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     process.env.EAS_BUILD_PROFILE !== 'production' &&
     process.env.EXPO_PUBLIC_CHANNEL !== 'production';
 
+  // EAS project for the RN Dev Client (com.wasewase.app.rn). Not the Capacitor app.
+  // Hardcoded so dynamic app.config.ts still resolves without EAS auto-patching app.json.
+  const easProjectId =
+    process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() ||
+    '3367bca4-a9ea-4131-8598-6a92bc6d2b62';
+
   // Local HTTP to Django is only for custom development builds (.rn).
   // Expo Go ignores custom ATS/bundle ID; do not enable NSAllowsArbitraryLoads.
   const iosInfoPlist: Record<string, unknown> = {
@@ -45,6 +51,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       NSAllowsArbitraryLoads: false,
       NSAllowsLocalNetworking: true,
     },
+    // Standard HTTPS-only export compliance skip for App Store Connect / EAS.
+    // No custom/non-exempt crypto beyond OS TLS.
+    ITSAppUsesNonExemptEncryption: false,
   };
 
   // expo-dev-client is for custom native builds. Expo Go preview uses
@@ -116,13 +125,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       useNativeAuthMock: useMock,
       isDevChannel,
       eas: {
-        projectId: process.env.EXPO_PUBLIC_EAS_PROJECT_ID || undefined,
+        projectId: easProjectId,
       },
     },
+    // OTA / EAS Update is intentionally OFF for Development Builds.
+    // eas.json must NOT set build.*.channel while updates are disabled —
+    // channel forces expo-updates + updates.url, which dynamic config
+    // cannot auto-receive from `eas build` (and we do not want prod OTA).
     updates: {
-      // Channels planned; do not publish OTA from this prep PR.
-      // Never push OTA to the production channel from Dev Client work.
-      url: undefined,
+      enabled: false,
     },
     runtimeVersion: {
       policy: 'appVersion',
