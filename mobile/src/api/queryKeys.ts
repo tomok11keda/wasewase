@@ -9,4 +9,20 @@ export const queryKeys = {
     ['timeline-post', postId, userId] as const,
   profile: (profileId: number, userId: number | null) =>
     ['profile', profileId, userId] as const,
+  search: (userId: number | null, q: string, tab: string) =>
+    ['search', q, tab, userId] as const,
+  fleaList: (userId: number | null, q: string = '') =>
+    ['flea-list', q, userId] as const,
+  fleaProduct: (productId: number, userId: number | null) =>
+    ['flea-product', productId, userId] as const,
+  timetableSlots: (userId: number | null) =>
+    ['timetable-slots', userId] as const,
+  coursesDiscover: (userId: number | null) =>
+    ['courses-discover', userId] as const,
+  coursesSearch: (userId: number | null, q: string) =>
+    ['courses-search', q, userId] as const,
+  courseOffering: (offeringId: number, userId: number | null) =>
+    ['course-offering', offeringId, userId] as const,
+  courseReviews: (offeringId: number, userId: number | null) =>
+    ['course-reviews', offeringId, userId] as const,
 };
