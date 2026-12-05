@@ -330,6 +330,7 @@ def _resolve_sqlite_db_path() -> Path:
     - ローカル: プロジェクト直下の db.sqlite3
     - Render: 永続ディスク配下（再起動・デプロイ後も保持）
     DATABASE_PATH があればそちらを最優先。
+    WASE_TEST_SQLITE は使い捨て検証用（共有/本番 DB には使わない）。
     """
     custom_path = _env("DATABASE_PATH") or _env("WASE_TEST_SQLITE")
     if custom_path:
