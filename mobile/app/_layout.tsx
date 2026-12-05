@@ -95,12 +95,28 @@ function RootLayoutNav() {
             options={{ title: '授業', presentation: 'card' }}
           />
           <Stack.Screen
+            name="courses/talk/[roomId]"
+            options={{ title: '授業トーク', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="dm/index"
             options={{ title: 'メッセージ', presentation: 'card' }}
           />
           <Stack.Screen
             name="dm/[roomId]"
             options={{ title: 'チャット', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="dm/groups/new"
+            options={{ title: 'グループ作成', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="dm/groups/[roomId]"
+            options={{ title: 'グループ', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="dm/requests"
+            options={{ title: 'リクエスト', presentation: 'card' }}
           />
           <Stack.Screen
             name="notifications"

@@ -129,3 +129,87 @@ export type DmSendResult = {
   ok: boolean;
   message: ChatMessage;
 };
+
+/** UI segments on native inbox (server tab remains DmInboxTab). */
+export type DmInboxSegment = 'all' | 'dm' | 'group' | 'requests';
+
+export type MessageRequestItem = {
+  id: number;
+  room_id: number;
+  status: string;
+  from_user: DmAuthor & { department?: string; grade?: string };
+  preview: string;
+  updated_at: string;
+  spa_path: string;
+};
+
+export type MessageRequestsPayload = {
+  ok: boolean;
+  count: number;
+  requests: MessageRequestItem[];
+};
+
+export type MessageRequestDeclineResult = {
+  ok: boolean;
+  declined?: boolean;
+  spa_path?: string;
+};
+
+export type GroupInvitation = {
+  id: number;
+  status: 'pending' | 'accepted' | 'declined' | string;
+  inviter: DmAuthor | null;
+  created_at?: string;
+};
+
+export type GroupPendingInvite = {
+  id: number;
+  invitee: DmAuthor | null;
+  inviter: DmAuthor | null;
+  status: string;
+};
+
+export type GroupRoomDetail = {
+  id: number;
+  kind: 'group' | string;
+  name: string;
+  members: DmAuthor[];
+  member_count: number;
+  can_send: boolean;
+  membership_status: 'member' | 'pending_invite' | 'none' | string;
+  invitation: GroupInvitation | null;
+  pending_invites: GroupPendingInvite[];
+  latest_id: number;
+};
+
+export type GroupRoomPayload = {
+  ok: boolean;
+  room: GroupRoomDetail;
+  messages: ChatMessage[];
+  has_more?: boolean;
+  next_before?: number | null;
+};
+
+export type GroupCandidatesPayload = {
+  ok: boolean;
+  following: DmAuthor[];
+  candidates: DmAuthor[];
+};
+
+export type GroupCreateResult = {
+  ok: boolean;
+  room_id: number;
+  spa_path: string;
+};
+
+export type GroupInviteResult = {
+  ok: boolean;
+  invited_count: number;
+  invitation_ids?: number[];
+};
+
+export type GroupDeclineResult = {
+  ok: boolean;
+  declined?: boolean;
+  spa_path?: string;
+};

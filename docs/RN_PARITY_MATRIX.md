@@ -1,24 +1,20 @@
 # WaseWase 2.0 — Feature Parity Matrix
 
-Tip: `cursor/rn-phase3-comms-e87e` (Phase 3: push Bearer + DM/notifications + marketplace trades)
+Tip: `cursor/rn-phase4-parity-e87e` (Phase 4 on #29)
 
-| Area | Feature | Django API | RN status | Missing |
-|------|---------|------------|-----------|---------|
-| Auth | Native JWT | `/api/v1/native/auth/*` | **done** | — |
-| Push | Register/unregister FCM | `/api/push-token/` | **done** (Bearer allowlist; no real APNs send) | Expo Push wiring |
-| Home | Feed/detail/like/reply/compose | `/api/v1/timeline/*` | **done** | quote/bookmark UI |
-| Profiles | View/posts/follow/edit | `/api/v1/profile/*`, `/me/profile/` | **partial** | avatar multipart, follow requests |
-| DM | Inbox + 1:1 chat + send + paging | `/api/v1/dm/*` | **done** | group DM, share cards, request accept UI |
-| Notifications | List/unread/mark-read | `/api/v1/notifications/*` | **done** | rich deep-link map |
-| Discover | Search | `/api/v1/search/` | **done** | communities board |
-| Flea | Detail + purchase/consult + trade chat | `/api/v1/flea/*` | **partial** | exhibit create, payment (N/A) |
-| Timetable | Slots CRUD | `/api/timetable/*` | **done** (Bearer) | other-user view |
-| Courses | Discover/detail/reviews | `/api/v1/courses/*` | **partial** | enroll/talk/write review |
-| Coupons | Tab | — | **flagged** | business |
-| Orgs/events | — | v1 orgs | **missing** | — |
-| Settings | Privacy/linked/blocked | partial | **missing** | — |
+| Area | Feature | RN status | Missing |
+|------|---------|-----------|---------|
+| Auth / Push | JWT + push-token Bearer | **done** | Expo Push delivery |
+| Home / social | feed, detail, like, reply, compose, follow | **done** | quote/bookmark UI |
+| DM 1:1 | inbox, chat, send, paging | **done** | share cards |
+| DM group | create, chat, requests accept/decline | **done** | in-room invite UI, delete msg |
+| Notifications | list, mark-read | **done** | rich deep links |
+| Flea trades | purchase/consult/chat | **partial** | exhibit create |
+| Timetable | slots + enroll sync | **done** | other-user view |
+| Courses | discover, enroll, talk, reviews | **done** | OfficialClass (#4), msg delete |
+| Coupons | tab | **flagged** | business |
+| Orgs / settings | — | **missing** | — |
+| Real API readiness | docs + smoke harness | **done** | iPhone 実機待ち |
 
 ## Bearer allowlist
-
-`/api/v1/*`, `/api/timetable/*`, `/api/push-token/`  
-Still out: `/api/dm/unread-summary/`, classic `/api/notifications/*`, `/report/*`
+`/api/v1/*`, `/api/timetable/*`, `/api/push-token/`
