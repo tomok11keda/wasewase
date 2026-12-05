@@ -75,11 +75,11 @@ print('DAG_OK_JWT_DECOUPLED')
 
     print("NOTE_PR13: stacking #13 then deleting files in #17 is OK only while unapplied.")
     print("NOTE_PR13: do NOT merge #13 alone into a shared DB that later drops those files.")
-    print("NOTE_PR4: course-master 0081-0083 still conflicts; renumber after #8+#17.")
+    print("NOTE_PR4: course-master 0081-0083 still conflicts; renumber after #8+#JWT.")
     print(
-        "SAFE_ORDER: #8(sponsor 0081) -> rebase #17(0082 dep 0081) OR "
-        "#17(0082 dep 0080) + #8(0081 dep 0080) + new empty merge; "
-        "close/supersede #13 coupling approach; mobile #9-#11-#16-#18; #4 later."
+        "SAFE_ORDER: #8(sponsor 0081) -> rebase JWT(0082 dep 0081) OR "
+        "parallel 0081+0082(from 0080)+empty merge; "
+        "close/supersede #13; renumber #4 to 0083+; see docs/MAIN_INTEGRATION_CANDIDATE.md"
     )
     return 0
 
