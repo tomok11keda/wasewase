@@ -2,13 +2,15 @@
 # Start local/test Django for iPhone LAN testing. Never points at production.
 set -euo pipefail
 
-# Backend JWT tip (security matrix / CSRF-fixed). Override with WASE_DJANGO_ROOT.
+# Prefer current tip / Phase 3+ integration. Override with WASE_DJANGO_ROOT.
 if [[ -n "${WASE_DJANGO_ROOT:-}" ]]; then
   ROOT="$WASE_DJANGO_ROOT"
+elif [[ -d /workspace/.worktrees/rn-phase3 ]]; then
+  ROOT=/workspace/.worktrees/rn-phase3
+elif [[ -d /workspace/.worktrees/rn-parity ]]; then
+  ROOT=/workspace/.worktrees/rn-parity
 elif [[ -d /workspace/.worktrees/iphone-sec ]]; then
   ROOT=/workspace/.worktrees/iphone-sec
-elif [[ -d /workspace/.worktrees/phase2-csrf ]]; then
-  ROOT=/workspace/.worktrees/phase2-csrf
 else
   ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 fi
