@@ -191,11 +191,31 @@ export default function HomeScreen() {
     );
   }
 
+  const openCompose = useCallback(() => {
+    if (status !== 'authenticated') {
+      router.push('/login');
+      return;
+    }
+    router.push('/compose');
+  }, [status]);
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.brand}>わせわせ</Text>
-        <Text style={styles.sub}>ホーム · FlashList</Text>
+        <View style={styles.headerTop}>
+          <View style={styles.headerTitles}>
+            <Text style={styles.brand}>わせわせ</Text>
+            <Text style={styles.sub}>ホーム · FlashList</Text>
+          </View>
+          <Pressable
+            onPress={openCompose}
+            style={styles.composeHeaderBtn}
+            accessibilityRole="button"
+            accessibilityLabel="投稿する"
+          >
+            <Text style={styles.composeHeaderText}>投稿</Text>
+          </Pressable>
+        </View>
         <Text style={styles.authMeta}>{authLabel}</Text>
         <View style={styles.authRow}>
           {status === 'authenticated' ? (
@@ -213,6 +233,14 @@ export default function HomeScreen() {
         </View>
       </View>
       {body}
+      <Pressable
+        style={styles.fab}
+        onPress={openCompose}
+        accessibilityRole="button"
+        accessibilityLabel="新規投稿"
+      >
+        <Text style={styles.fabText}>＋</Text>
+      </Pressable>
       <DevDiagnostics
         requestCount={requestCountRef.current}
         postCount={posts.length}
@@ -232,8 +260,22 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: brand.border,
   },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  headerTitles: { flex: 1 },
   brand: { ...typography.title, color: brand.wine },
   sub: { ...typography.meta, color: brand.muted, marginTop: 2 },
+  composeHeaderBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: 8,
+    backgroundColor: brand.wine,
+  },
+  composeHeaderText: { ...typography.meta, color: '#fff', fontWeight: '700' },
   authMeta: { ...typography.meta, color: brand.ink, marginTop: spacing.sm },
   authRow: { flexDirection: 'row', marginTop: spacing.sm },
   authBtn: {
@@ -243,6 +285,19 @@ const styles = StyleSheet.create({
     backgroundColor: brand.wineSoft,
   },
   authBtnText: { ...typography.meta, color: brand.wine, fontWeight: '600' },
+  fab: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: spacing.xl,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: brand.wine,
+    alignItems: 'center',
+    justifyContent: 'center',
+    elevation: 4,
+  },
+  fabText: { color: '#fff', fontSize: 28, fontWeight: '600', marginTop: -2 },
   banner: {
     ...typography.meta,
     color: brand.wine,

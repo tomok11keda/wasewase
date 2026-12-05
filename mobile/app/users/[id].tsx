@@ -1,5 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { FlashList } from '@shopify/flash-list';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -9,9 +11,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { FeedPostCard } from '@/components/FeedPostCard';
 import { brand, radii, spacing, typography } from '@/constants/theme';
-import { fetchProfile } from '@/src/api/profile';
+import type { ProfilePayload, TimelinePost } from '@/src/api/contracts';
+import {
+  fetchProfile,
+  fetchProfilePosts,
+  toggleFollow,
+} from '@/src/api/profile';
 import { queryKeys } from '@/src/api/queryKeys';
+import { timelinePostKey } from '@/src/api/timeline';
 import { useAuth } from '@/src/auth/AuthProvider';
 
 export default function ProfileScreen() {
@@ -19,6 +28,7 @@ export default function ProfileScreen() {
   const profileId = Number(rawId);
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
+  const queryClient = useQueryClient();
 
   const profileQuery = useQuery({
     queryKey: queryKeys.profile(profileId, userId),
@@ -28,7 +38,82 @@ export default function ProfileScreen() {
     staleTime: 30_000,
   });
 
+  const postsQuery = useQuery({
+    queryKey: queryKeys.profilePosts(profileId, userId),
+    enabled:
+      Number.isFinite(profileId) &&
+      profileId > 0 &&
+      status !== 'bootstrapping' &&
+      Boolean(profileQuery.data?.can_view_content),
+    queryFn: ({ signal }) => fetchProfilePosts(profileId, { signal }),
+    staleTime: 30_000,
+  });
+
   const profile = profileQuery.data;
+  const posts = postsQuery.data ?? [];
+
+  const followMutation = useMutation({
+    mutationFn: () => toggleFollow(profileId),
+    onMutate: async () => {
+      await queryClient.cancelQueries({
+        queryKey: queryKeys.profile(profileId, userId),
+      });
+      const prev = queryClient.getQueryData<ProfilePayload>(
+        queryKeys.profile(profileId, userId)
+      );
+      if (prev && !prev.is_own) {
+        const nextFollowing = !prev.is_following;
+        queryClient.setQueryData<ProfilePayload>(
+          queryKeys.profile(profileId, userId),
+          {
+            ...prev,
+            is_following: nextFollowing,
+            follow_state: nextFollowing ? 'following' : 'none',
+            stats: {
+              ...prev.stats,
+              follower_count: nextFollowing
+                ? prev.stats.follower_count + 1
+                : Math.max(0, prev.stats.follower_count - 1),
+            },
+          }
+        );
+      }
+      return { prev };
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) {
+        queryClient.setQueryData(queryKeys.profile(profileId, userId), ctx.prev);
+      }
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<ProfilePayload>(
+        queryKeys.profile(profileId, userId),
+        (old) =>
+          old
+            ? {
+                ...old,
+                is_following: result.is_following,
+                follow_state: result.follow_state,
+                stats: {
+                  ...old.stats,
+                  follower_count: result.follower_count,
+                },
+              }
+            : old
+      );
+    },
+  });
+
+  const renderItem = useCallback(
+    ({ item }: { item: TimelinePost }) => (
+      <FeedPostCard
+        post={item}
+        onPressPost={(p) => router.push(`/posts/${p.id}`)}
+        onPressAuthor={() => undefined}
+      />
+    ),
+    []
+  );
 
   if (!Number.isFinite(profileId) || profileId <= 0) {
     return (
@@ -37,6 +122,76 @@ export default function ProfileScreen() {
       </SafeAreaView>
     );
   }
+
+  const header = profile ? (
+    <View style={styles.headerBlock}>
+      <View style={styles.hero}>
+        <View style={styles.avatar}>
+          <Text style={styles.avatarText}>
+            {profile.user.initial || profile.user.display_name.slice(0, 1)}
+          </Text>
+        </View>
+        <Text style={styles.name}>{profile.user.display_name}</Text>
+        <Text style={styles.handle}>@{profile.user.username}</Text>
+        {profile.user.department_grade ? (
+          <Text style={styles.meta}>{profile.user.department_grade}</Text>
+        ) : null}
+        {profile.user.bio ? (
+          <Text style={styles.bio}>{profile.user.bio}</Text>
+        ) : null}
+      </View>
+
+      <View style={styles.stats}>
+        <Stat label="投稿" value={profile.stats.post_count} />
+        <Stat label="フォロワー" value={profile.stats.follower_count} />
+        <Stat label="フォロー" value={profile.stats.following_count} />
+      </View>
+
+      {profile.is_own ? (
+        <Pressable
+          style={styles.followBtn}
+          onPress={() => router.push('/settings/profile')}
+        >
+          <Text style={styles.followBtnText}>プロフィールを編集</Text>
+        </Pressable>
+      ) : (
+        <Pressable
+          style={[
+            styles.followBtn,
+            profile.is_following && styles.followingBtn,
+            followMutation.isPending && styles.disabled,
+          ]}
+          disabled={followMutation.isPending || status !== 'authenticated'}
+          onPress={() => {
+            if (status !== 'authenticated') {
+              router.push('/login');
+              return;
+            }
+            followMutation.mutate();
+          }}
+        >
+          <Text
+            style={[
+              styles.followBtnText,
+              profile.is_following && styles.followingBtnText,
+            ]}
+          >
+            {profile.follow_state === 'requested'
+              ? 'リクエスト中'
+              : profile.is_following
+                ? 'フォロー中'
+                : 'フォロー'}
+          </Text>
+        </Pressable>
+      )}
+
+      {profile.is_private && !profile.can_view_content ? (
+        <Text style={styles.lock}>非公開アカウントです</Text>
+      ) : (
+        <Text style={styles.section}>投稿</Text>
+      )}
+    </View>
+  ) : null;
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -55,41 +210,27 @@ export default function ProfileScreen() {
           </Pressable>
         </View>
       ) : profile ? (
-        <View style={styles.body}>
-          <View style={styles.hero}>
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>
-                {profile.user.initial || profile.user.display_name.slice(0, 1)}
-              </Text>
-            </View>
-            <Text style={styles.name}>{profile.user.display_name}</Text>
-            <Text style={styles.handle}>@{profile.user.username}</Text>
-            {profile.user.department_grade ? (
-              <Text style={styles.meta}>{profile.user.department_grade}</Text>
-            ) : null}
-            {profile.user.bio ? (
-              <Text style={styles.bio}>{profile.user.bio}</Text>
-            ) : null}
-          </View>
-
-          <View style={styles.stats}>
-            <Stat label="投稿" value={profile.stats.post_count} />
-            <Stat label="フォロワー" value={profile.stats.follower_count} />
-            <Stat label="フォロー" value={profile.stats.following_count} />
-          </View>
-
-          {profile.is_private && !profile.can_view_content ? (
-            <Text style={styles.lock}>非公開アカウントです</Text>
-          ) : (
-            <Text style={styles.hint}>
-              フォロー・DM・投稿一覧は次マイルストーンで接続します
-            </Text>
-          )}
-
-          <Pressable style={styles.back} onPress={() => router.back()}>
-            <Text style={styles.backText}>戻る</Text>
-          </Pressable>
-        </View>
+        profile.is_private && !profile.can_view_content ? (
+          <View style={styles.body}>{header}</View>
+        ) : (
+          <FlashList
+            data={posts}
+            keyExtractor={timelinePostKey}
+            renderItem={renderItem}
+            ListHeaderComponent={header}
+            ListEmptyComponent={
+              postsQuery.isPending ? (
+                <View style={styles.footer}>
+                  <ActivityIndicator color={brand.wine} />
+                </View>
+              ) : (
+                <Text style={styles.empty}>まだ投稿がありません</Text>
+              )
+            }
+            contentContainerStyle={styles.list}
+            drawDistance={250}
+          />
+        )
       ) : null}
     </SafeAreaView>
   );
@@ -113,6 +254,8 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   body: { padding: spacing.lg, gap: spacing.lg },
+  list: { paddingBottom: spacing.xxl },
+  headerBlock: { padding: spacing.lg, gap: spacing.lg },
   hero: { alignItems: 'center', gap: spacing.sm },
   avatar: {
     width: 72,
@@ -142,16 +285,34 @@ const styles = StyleSheet.create({
   stat: { alignItems: 'center' },
   statValue: { ...typography.section, color: brand.ink },
   statLabel: { ...typography.meta, color: brand.muted },
-  lock: { ...typography.body, color: brand.muted, textAlign: 'center' },
-  hint: { ...typography.meta, color: brand.muted, textAlign: 'center' },
-  back: {
+  followBtn: {
     alignSelf: 'center',
-    backgroundColor: brand.wineSoft,
+    backgroundColor: brand.wine,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.sm,
     borderRadius: radii.md,
   },
-  backText: { ...typography.body, color: brand.wine, fontWeight: '700' },
+  followBtnText: { color: '#fff', fontWeight: '700' },
+  followingBtn: {
+    backgroundColor: brand.wineSoft,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.wine,
+  },
+  followingBtnText: { color: brand.wine },
+  disabled: { opacity: 0.5 },
+  lock: { ...typography.body, color: brand.muted, textAlign: 'center' },
+  section: {
+    ...typography.meta,
+    color: brand.muted,
+    fontWeight: '700',
+  },
+  empty: {
+    ...typography.meta,
+    color: brand.muted,
+    textAlign: 'center',
+    paddingVertical: spacing.xl,
+  },
+  footer: { paddingVertical: spacing.xl, alignItems: 'center' },
   error: { ...typography.section, color: brand.danger, textAlign: 'center' },
   retry: {
     backgroundColor: brand.wine,
