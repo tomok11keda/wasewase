@@ -83,6 +83,14 @@ function RootLayoutNav() {
             options={{ title: 'フリマ商品', presentation: 'card' }}
           />
           <Stack.Screen
+            name="flea/trades"
+            options={{ title: '取引', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="flea/chats/[roomId]"
+            options={{ title: '取引チャット', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="courses/[id]"
             options={{ title: '授業', presentation: 'card' }}
           />
