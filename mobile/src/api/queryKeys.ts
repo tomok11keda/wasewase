@@ -38,6 +38,14 @@ export const queryKeys = {
     ['dm-inbox', tab, userId] as const,
   dmRoom: (roomId: number, userId: number | null) =>
     ['dm-room', roomId, userId] as const,
+  dmGroupRoom: (roomId: number, userId: number | null) =>
+    ['dm-group-room', roomId, userId] as const,
+  dmGroupMessages: (roomId: number, userId: number | null) =>
+    ['dm-group-messages', roomId, userId] as const,
+  dmGroupCandidates: (userId: number | null, q: string = '') =>
+    ['dm-group-candidates', q, userId] as const,
+  dmMessageRequests: (userId: number | null) =>
+    ['dm-message-requests', userId] as const,
   notifications: (userId: number | null) =>
     ['notifications', userId] as const,
   notifUnread: (userId: number | null) =>

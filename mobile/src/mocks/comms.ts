@@ -19,6 +19,10 @@ import type {
   NotificationsPayload,
   NotificationsUnreadPayload,
 } from '@/src/api/notificationTypes';
+import {
+  MOCK_GROUP_INBOX,
+  mockMessageRequestCount,
+} from '@/src/mocks/groupDm';
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -241,29 +245,46 @@ let mockNotifications: NotificationItem[] = [
   },
 ];
 
+function allInboxRows(): InboxItem[] {
+  return [...MOCK_GROUP_INBOX, ...MOCK_INBOX];
+}
+
 function filterInbox(tab: DmInboxTab): InboxItem[] {
-  if (tab === 'all') return MOCK_INBOX.slice();
-  if (tab === 'dm') return MOCK_INBOX.filter((c) => c.kind === 'dm');
-  if (tab === 'trade') return MOCK_INBOX.filter((c) => c.kind === 'trade');
-  if (tab === 'course') return MOCK_INBOX.filter((c) => c.kind === 'course');
-  return MOCK_INBOX.slice();
+  const rows = allInboxRows();
+  if (tab === 'all') return rows.slice();
+  if (tab === 'dm') {
+    // Server tab "dm" includes group / group_invite (SPA parity).
+    return rows.filter((c) =>
+      ['dm', 'group', 'group_invite', 'recruiting', 'recruiting_invite'].includes(
+        c.kind
+      )
+    );
+  }
+  if (tab === 'trade') return rows.filter((c) => c.kind === 'trade');
+  if (tab === 'course') return rows.filter((c) => c.kind === 'course');
+  return rows.slice();
 }
 
 export async function mockFetchDmInbox(
   tab: DmInboxTab = 'all'
 ): Promise<DmInboxPayload> {
   await delay(50);
+  const rows = allInboxRows();
   const conversations = filterInbox(tab).map((c) => ({ ...c }));
   return {
     ok: true,
     tab,
     tab_counts: {
-      all: MOCK_INBOX.length,
-      dm: MOCK_INBOX.filter((c) => c.kind === 'dm').length,
-      trade: MOCK_INBOX.filter((c) => c.kind === 'trade').length,
+      all: rows.length,
+      dm: rows.filter((c) =>
+        ['dm', 'group', 'group_invite', 'recruiting', 'recruiting_invite'].includes(
+          c.kind
+        )
+      ).length,
+      trade: rows.filter((c) => c.kind === 'trade').length,
       course: 0,
     },
-    message_request_count: 0,
+    message_request_count: mockMessageRequestCount(),
     conversations,
   };
 }
