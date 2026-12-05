@@ -102,10 +102,15 @@ test('stack layout registers flea trades and chat room', () => {
   assert.match(layout, /flea\/chats\/\[roomId\]/);
 });
 
-test('discover links to trades list', () => {
-  const discover = read('app/(tabs)/discover.tsx');
-  assert.match(discover, /\/flea\/trades/);
-  assert.match(discover, /取引/);
+test('flea tab is fifth bottom tab with trades entry', () => {
+  const fleaTab = read('app/(tabs)/flea.tsx');
+  assert.match(fleaTab, /fetchFleaList/);
+  assert.match(fleaTab, /\/flea\/trades/);
+  assert.match(fleaTab, /\/flea\/exhibit/);
+  assert.match(fleaTab, /取引/);
+  const tabs = read('app/(tabs)/_layout.tsx');
+  assert.match(tabs, /name="flea"/);
+  assert.doesNotMatch(tabs, /name="coupons"/);
 });
 
 console.log('market verify OK');

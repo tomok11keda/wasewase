@@ -12,7 +12,7 @@ Integration tip: `cursor/rn-integration-baseline-e87e`
 |----|-------|--------------------|---------------|
 | **A** | Backend API / auth / migrations | `app/native_*`, `app/native_bearer_middleware.py`, `app/migrations/0082_*`, `wasewase/settings.py` | `mobile/**` |
 | **B** | Home, posting, profiles, messaging | `mobile/app/posts/**`, `mobile/app/users/**`, `mobile/src/api/timeline*`, `mobile/src/api/profile.ts`, future `mobile/src/api/dm.ts` | Django migrations |
-| **C** | Discover, timetable, courses, flea | `mobile/app/(tabs)/discover.tsx`, `timetable.tsx`, `courses.tsx`, `coupons.tsx`, future feature folders | Home FlashList core |
+| **C** | Discover, timetable, courses, flea | `mobile/app/(tabs)/discover.tsx`, `timetable.tsx`, `courses.tsx`, `flea.tsx` (+ stack `app/flea/*`) | Home FlashList core |
 | **D** | Shared UI, nav, native UX, QA | `mobile/components/**`, `mobile/constants/theme.ts`, `mobile/app/_layout.tsx`, `mobile/scripts/verify_*.mjs` | Business API serializers |
 
 ## Branch naming
@@ -27,5 +27,6 @@ Integration tip: `cursor/rn-integration-baseline-e87e`
 
 ## Feature flags
 
-- Coupons: `featureFlags.couponsEnabled = false`
+- Tabs: production parity `ホーム/見つける/時間割/授業/フリマ` (no coupons student tab)
+- Coupons: `featureFlags.couponsEnabled = false` (deferred)
 - Native JWT: `WASE_NATIVE_JWT_AUTH_ENABLED` (default off in prod)
