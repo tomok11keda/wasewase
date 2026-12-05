@@ -8,7 +8,7 @@ import django.db.models.deletion
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("app", "0080_pushcampaign_timeline_post"),
+        ("app", "0081_sponsored_ad"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
