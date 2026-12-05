@@ -1,0 +1,119 @@
+# iPhone Development Build（Expo Dev Client）
+
+App Store の Capacitor アプリ（`com.wasewase.app`）とは**別アプリ**として  
+RN 開発ビルド（`com.wasewase.app.rn` / 表示名「わせわせ Dev」）を入れるための手順です。
+
+Cloud Agent / この VM では **iPhone へのインストールはできません**。  
+以下はすべて **ユーザーの Mac** で実行する作業です。
+
+---
+
+## なぜ Expo Go の QR / Safari で詰まったか
+
+| 原因 | 何が起きたか | Dev Client で改善するか |
+|------|--------------|-------------------------|
+| **LAN / API 到達** | 電話が Mac の Django（`http://192.168.x.x:8000`）に届かない | **いいえ** — 同じ Wi‑Fi + LAN IP が依然必要 |
+| **ATS** | Expo Go は Bundle ID / ATS を完全制御できない。LAN HTTP は OS・端末次第 | **はい** — `.rn` ビルドは `NSAllowsLocalNetworking` を持つ |
+| **Tunnel ≠ API** | `expo start --tunnel` は Metro だけ届く。Django はトンネルに乗らない | 同じ罠。**必ず LAN** で Metro と API の両方 |
+| **Browse gate 401** | 本番/別プロセスの Django が `/api/v1/native/*` を遮断 | Dev Client では解消しない。ローカル sqlite + JWT + gate off を使う |
+| **SecureStore / 画像** | Expo Go 制限で multipart・永続化が不安定 | **はい** — Dev Client が本線 |
+
+**要点:** Dev Client は「別アプリとしてインストールできる」「ATS / ネイティブ API を使える」が利点。  
+それでも **Metro と Django の両方に、同じ Wi‑Fi から届く必要がある**。
+
+---
+
+## 前提（STOP — ユーザー作業）
+
+1. **Apple Developer** アカウント（個人 or 組織）
+2. **EAS CLI** ログイン済み（`eas login`）
+3. この Expo プロジェクトが EAS に紐づいている（`eas project:info` で確認可）
+4. Bundle ID **`com.wasewase.app.rn`** 用の provisioning（EAS が interactive に作成可）
+5. 実機の **UDID** を development プロファイルに登録
+6. Mac と iPhone が **同じ Wi‑Fi**（ゲスト分離・AP isolation なし）
+
+---
+
+## STOP / USER ACTION — ビルド〜インストール（エージェントは実行しない）
+
+以下は **ユーザーが Mac で**実行してください。エージェントは `eas build` / Apple ログイン / 提出を行いません。
+
+```bash
+# 1. EAS + Apple
+eas login
+# Apple credentials は EAS の対話プロンプトに従って登録
+
+# 2. 実機 UDID 登録（初回 / 端末追加時）
+eas device:create
+# または Apple Developer → Devices で UDID を登録済みならスキップ可
+
+# 3. Development Build（実機向け・simulator:false）
+cd mobile
+eas build --profile development --platform ios
+# → developmentClient: true / distribution: internal / iOS device
+
+# 4. インストール
+# ビルド完了ページの QR、または内部配布リンク / TestFlight internal から
+# 「わせわせ Dev」としてインストール（App Store の「わせわせ」とは並立）
+
+# 5. Metro（Dev Client）
+# 別ターミナルで Django + .env.local を用意してから:
+cd /path/to/wasewase
+npm run prepare:iphone-db          # または one-click 系
+npm run dev:iphone:client          # Django seed + expo start --dev-client --lan
+# 既に Django と .env.local がある場合:
+cd mobile && npm run start:iphone-local
+```
+
+`mobile/.env.local`（`prepare:iphone-db` / `dev:iphone:client` が生成）の要点:
+
+```
+EXPO_PUBLIC_API_BASE_URL=http://<MacのLAN_IP>:8000
+EXPO_PUBLIC_ALLOW_LIVE_NETWORK=true
+EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=false
+```
+
+本番ホスト（`wasewase.onrender.com` 等）はクライアント allowlist が拒否します。
+
+---
+
+## セーフティ
+
+| 禁止 | 理由 |
+|------|------|
+| Bundle ID `com.wasewase.app` を RN に使う | App Store Capacitor を上書きする |
+| 本番 channel へ OTA (`eas update`) | 本番ユーザーに未検証 JS が届く |
+| 本番 DB / `DATABASE_URL` を iPhone 開発スクリプトに渡す | スクリプトが拒否する設計 |
+| Cloud Agent 上だけで「実機完了」と主張する | 電話から VM の LAN に届かない |
+
+Production EAS プロファイルは `EXPO_PUBLIC_ALLOW_LIVE_NETWORK=false` を維持。  
+RN の本番 cutover（元 Bundle ID・本番 API）は **別承認・別作業**です。
+
+---
+
+## Deep link / Push（現状とギャップ）
+
+- **Scheme:** `wasewase-dev://` — 設定済み
+- **Associated Domains（Universal Links）:** 未設定（FUTURE）。Capacitor が本番 deep link を維持
+- **Push (`expo-notifications`):** `package.json` に未導入。Dev Client の通知許可はギャップとして残す（このフェーズでは重いネイティブ依存を追加しない）
+
+---
+
+## 検証（リポジトリ内・エージェント可）
+
+```bash
+cd mobile
+npm test                          # verify_dev_build.mjs を含む
+npm run typecheck
+```
+
+実機インストール・EAS ビルド・Apple ログインは **ユーザー専用**です。
+
+---
+
+## 関連ドキュメント
+
+- [IPHONE_ONECLICK.md](./IPHONE_ONECLICK.md) — Expo Go ワンコマンド（疎通用・本線は Dev Build）
+- [IPHONE_DEVICE_VALIDATION.md](./IPHONE_DEVICE_VALIDATION.md) — 実機チェックリスト
+- [IPHONE_REAL_API.md](./IPHONE_REAL_API.md) — 実 API フラグ
+- [RN_RELEASE_STRATEGY.md](./RN_RELEASE_STRATEGY.md) — Capacitor → RN cutover

@@ -1,11 +1,32 @@
-# Main integration candidate (Phase 5 WS-C)
+# Main integration candidate (Phase 6 WS-A)
 
-Investigation tip: `cursor/rn-ws-c-mainready-e87e` @ `e13f647` (Phase 4 parity).  
-`origin/main` tip at investigation: `0928635` (leaf `app.0080_pushcampaign_timeline_post`).
+Phase 6 base: PR **#40** tip `db15159` (`cursor/rn-iphone-oneclick-e87e`).  
+DAG proof branch: `cursor/rn-phase6-mig-e87e` (schema/DAG only — not a product merge of #8/#4).  
+`origin/main` leaf remains `app.0080_pushcampaign_timeline_post`.
 
 **Safety verdict: NOT ready to merge to main yet.** Migrations can be linearized safely on disposable DBs; product merge still needs an explicit, ordered PR land with human approval. Do not solo-merge #13. Do not rewrite applied migration history on shared/prod DBs.
 
-**PR #39** (`cursor/rn-main-mig-candidate-e87e`) is a **migration DAG proof only** — not the Phase 5 product tip (`#38` / `cursor/rn-phase5-parity-e87e`). Do not treat #39 as a feature integration candidate.
+### Phase 6 linear chain (assembled on this tip)
+
+```
+0080_pushcampaign_timeline_post
+  → 0081_sponsored_ad                    (#8)
+  → 0082_native_refresh_token            (JWT; dep 0081, not 0080)
+  → 0083_official_course_master          (#4 renumbered)
+  → 0084_official_class_import_history
+  → 0085_official_class_search_indexes   ← leaf
+```
+
+Verify: `python3 scripts/verify_migration_dag.py` → `DAG_OK_PHASE6_LINEAR_0085`.  
+Details: `docs/MIG_CANDIDATE_README.md`.
+
+---
+
+## Prior notes (Phase 5 WS-C)
+
+Investigation tip: `cursor/rn-ws-c-mainready-e87e` @ `e13f647` (Phase 4 parity).
+
+**PR #39** (`cursor/rn-main-mig-candidate-e87e`) was the Phase 5 **migration DAG proof only** — not the Phase 5 product tip (`#38` / `cursor/rn-phase5-parity-e87e`). Phase 6 re-applies the same linearization on #40.
 
 ---
 
@@ -160,17 +181,36 @@ Sponsor ads (#8) and OfficialClass (#4) are orthogonal to CSRF; ensure their wri
 
 ## Disposable verification results (this workstream)
 
-### Tip (`cursor/rn-ws-c-mainready-e87e` / Phase4 `e13f647`)
+### Phase 6 (`cursor/rn-phase6-mig-e87e` on #40 `db15159`)
+
+```text
+python3 scripts/verify_migration_dag.py → DAG_OK_PHASE6_LINEAR_0085
+  APP_LEAVES = [('app', '0085_official_class_search_indexes')]
+  0082 parents include 0081_sponsored_ad (not 0080)
+
+# Fresh
+rm -f /tmp/wase-p6-fresh.sqlite3
+WASE_TEST_SQLITE=/tmp/wase-p6-fresh.sqlite3 python3 manage.py migrate --noinput
+→ OK through 0085
+
+# Upgrade from main-like 0080
+rm -f /tmp/wase-p6-upgrade.sqlite3
+WASE_TEST_SQLITE=/tmp/wase-p6-upgrade.sqlite3 python3 manage.py migrate app 0080_pushcampaign_timeline_post --noinput
+WASE_TEST_SQLITE=/tmp/wase-p6-upgrade.sqlite3 python3 manage.py migrate --noinput
+→ OK applies 0081–0085
+```
+
+### Prior: Tip (`cursor/rn-ws-c-mainready-e87e` / Phase4 `e13f647`)
 
 ```text
 WASE_TEST_SQLITE=/tmp/wase-p5-mig.sqlite3  (also DATABASE_PATH)
 migrate → OK through app.0080 + app.0082_native_refresh_token
 showmigrations: [X] 0080, [X] 0082  (no 0081)
-python3 scripts/verify_migration_dag.py → DAG_OK_JWT_DECOUPLED
+python3 scripts/verify_migration_dag.py → DAG_OK_JWT_DECOUPLED (pre–Phase 6 asserts)
 python3 manage.py check → no issues
 ```
 
-### Candidate assembly (`cursor/rn-main-mig-candidate-e87e` @ `93260c9`)
+### Prior: Candidate assembly (`cursor/rn-main-mig-candidate-e87e` @ `93260c9`)
 
 Migration-only linearization (not a full product merge of #8/#4 models/UI):
 
@@ -183,7 +223,7 @@ APP_LEAVES = [('app', '0085_official_class_search_indexes')]
 manage.py check → no issues
 ```
 
-See `docs/MIG_CANDIDATE_README.md` on that branch.
+See `docs/MIG_CANDIDATE_README.md`.
 
 ---
 
@@ -192,14 +232,16 @@ See `docs/MIG_CANDIDATE_README.md` on that branch.
 | Item | Value |
 |------|-------|
 | Created? | **Yes** — DAG proof only |
-| Branch | `cursor/rn-main-mig-candidate-e87e` |
-| SHA | `93260c9` |
+| Branch | `cursor/rn-phase6-mig-e87e` |
+| Base | PR #40 `db15159` |
+| Prior Phase 5 proof | `cursor/rn-main-mig-candidate-e87e` @ `93260c9` |
 | Safe to merge main? | **No** — use as numbering proof; land #8/#JWT/#4 via ordered PRs |
 
 ---
 
 ## Cross-links
 
+- `docs/MIG_CANDIDATE_README.md` — Phase 6 verify commands
 - `docs/MIGRATION_MERGE_PLAN.md` — shorter merge checklist
 - `docs/PR_INVENTORY.md` — open PR table
-- `scripts/verify_migration_dag.py` — tip decoupled-JWT assertions
+- `scripts/verify_migration_dag.py` — Phase 6 linear leaf 0085 asserts
