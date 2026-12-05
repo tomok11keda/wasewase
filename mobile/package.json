@@ -36,11 +36,12 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/verify_scaffold.mjs scripts/verify_auth.mjs scripts/verify_timeline.mjs scripts/verify_iphone_prep.mjs scripts/verify_interactions.mjs scripts/verify_social.mjs scripts/verify_student_life.mjs scripts/verify_comms.mjs scripts/verify_market.mjs scripts/verify_real_api_prep.mjs scripts/verify_group_dm.mjs scripts/verify_courses.mjs",
+    "test": "node --test scripts/verify_scaffold.mjs scripts/verify_auth.mjs scripts/verify_timeline.mjs scripts/verify_iphone_prep.mjs scripts/verify_interactions.mjs scripts/verify_social.mjs scripts/verify_student_life.mjs scripts/verify_comms.mjs scripts/verify_market.mjs scripts/verify_real_api_prep.mjs scripts/verify_group_dm.mjs scripts/verify_courses.mjs scripts/verify_ci_perf.mjs",
     "start:go": "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=true EXPO_PUBLIC_ALLOW_LIVE_NETWORK=false EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS=1 EXPO_PUBLIC_CHANNEL=development expo start --go",
     "start:go:tunnel": "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=true EXPO_PUBLIC_ALLOW_LIVE_NETWORK=false EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS=1 EXPO_PUBLIC_CHANNEL=development expo start --go --tunnel",
     "start:iphone-local": "EXPO_PUBLIC_ALLOW_LIVE_NETWORK=true EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK=false EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS=1 expo start --dev-client",
-    "smoke:real-api": "node scripts/smoke_real_api.mjs"
+    "smoke:real-api": "node scripts/smoke_real_api.mjs",
+    "perf:probe": "node scripts/perf_probe_real_api.mjs"
   },
   "private": true
 }

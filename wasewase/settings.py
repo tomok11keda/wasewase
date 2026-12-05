@@ -331,7 +331,7 @@ def _resolve_sqlite_db_path() -> Path:
     - Render: 永続ディスク配下（再起動・デプロイ後も保持）
     DATABASE_PATH があればそちらを最優先。
     """
-    custom_path = _env("DATABASE_PATH")
+    custom_path = _env("DATABASE_PATH") or _env("WASE_TEST_SQLITE")
     if custom_path:
         return Path(custom_path)
 
