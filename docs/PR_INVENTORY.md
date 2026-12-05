@@ -1,7 +1,8 @@
-# Open PR inventory (Phase 5 WS-C)
+# Open PR inventory (Phase 5 → Phase 6)
 
 Do not close. Do not merge to main from this agent.  
-Main integration plan: [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CANDIDATE.md)
+Main integration plan: [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CANDIDATE.md)  
+Release gaps: [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md)
 
 | PR | Mergeable | Base | Head | Title |
 |----|-----------|------|------|-------|
@@ -31,6 +32,19 @@ Main integration plan: [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CAND
 | #32 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-ws-c-courses-e87e` | WS-C: Course enroll, talk, and reviews |
 | #33 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-ws-d-migplan-e87e` | WS-D: Migration merge plan and open PR inventory |
 | #34 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-phase4-parity-e87e` | Phase 4 tip: real-API readiness + group DM + courses |
+| #38 | MERGEABLE | `cursor/rn-phase4-parity-e87e` | `cursor/rn-phase5-parity-e87e` | Phase 5 tip: real-device CI + remaining parity + main-ready plan (`9682645`) |
+| #39 | — | (DAG proof) | `cursor/rn-main-mig-candidate-e87e` | Migration DAG numbering proof only — **not** a product merge candidate |
+| #40 | MERGEABLE | `cursor/rn-phase5-parity-e87e` | `cursor/rn-iphone-oneclick-e87e` | One-command iPhone live API: demo seed + Expo LAN Django (`db15159`) |
+
+## Phase 6
+
+| Item | Status |
+|------|--------|
+| Gap review | [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md) — P0/P1/P2 + GO verdicts |
+| Scope tip | Through Phase 5 `#38` @ `9682645` + `#40` @ `db15159` |
+| Main merge | **NO-GO** until ordered #8 → JWT rebase → #4 renumber + human approval |
+| App Store RN cutover | **NO-GO** (Capacitor remains live; RN stays on `.rn`) |
+| Dev Build validation | **GO** to continue on `com.wasewase.app.rn` |
 
 ## Notes
 
@@ -38,4 +52,6 @@ Main integration plan: [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CAND
 - #13 must not merge alone into shared DB (superseded by #17 decouple on RN tip)
 - #8 should land first for preferred linear `0081` sponsored → `0082` JWT
 - #34 Phase4 tip is parent for Phase5 readiness streams
+- #38 Phase5 tip @ `9682645`; #40 one-click @ `db15159` (ancestor: Phase5)
+- #39 is DAG proof only — do not treat as feature integration
 - DAG candidate branch (numbering proof only): `cursor/rn-main-mig-candidate-e87e` — **not** for main merge
