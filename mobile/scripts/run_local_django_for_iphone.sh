@@ -2,9 +2,13 @@
 # Start local/test Django for iPhone LAN testing. Never points at production.
 set -euo pipefail
 
-# Prefer current tip / Phase 3+ integration. Override with WASE_DJANGO_ROOT.
+# Prefer newest RN tip. Override with WASE_DJANGO_ROOT.
 if [[ -n "${WASE_DJANGO_ROOT:-}" ]]; then
   ROOT="$WASE_DJANGO_ROOT"
+elif [[ -d /workspace/.worktrees/rn-phase5 ]]; then
+  ROOT=/workspace/.worktrees/rn-phase5
+elif [[ -d /workspace/.worktrees/rn-phase4 ]]; then
+  ROOT=/workspace/.worktrees/rn-phase4
 elif [[ -d /workspace/.worktrees/rn-phase3 ]]; then
   ROOT=/workspace/.worktrees/rn-phase3
 elif [[ -d /workspace/.worktrees/rn-parity ]]; then
@@ -30,10 +34,15 @@ export BROWSE_MODE_GATE_ENABLED=0
 # Include phone-reachable LAN IP (do not use * in non-DEBUG production).
 export DJANGO_ALLOWED_HOSTS="localhost,127.0.0.1,${LAN_IP},testserver"
 
+echo "ROOT=${ROOT}"
 echo "LAN_IP=${LAN_IP}"
 echo "ALLOWED_HOSTS=${DJANGO_ALLOWED_HOSTS}"
+echo "DATABASE_PATH=${DATABASE_PATH:-<(default sqlite)>}"
 echo "Starting Django on 0.0.0.0:8000 (JWT ON, browse gate OFF)"
 echo "On iPhone set EXPO_PUBLIC_API_BASE_URL=http://${LAN_IP}:8000"
 
 python3 manage.py migrate --noinput
+if [[ "${WASE_SEED_ON_START:-0}" == "1" ]]; then
+  python3 scripts/seed_dev_synthetic_data.py || true
+fi
 python3 manage.py runserver 0.0.0.0:8000
