@@ -20,9 +20,15 @@ test('eas profiles exist and production keeps live network off', () => {
   const eas = JSON.parse(read('eas.json'));
   assert.ok(eas.build.development.developmentClient);
   assert.equal(eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK, 'false');
-  assert.ok(eas.build.development.channel);
-  assert.ok(eas.build.preview.channel);
-  assert.ok(eas.build.production.channel);
+  // OTA channels intentionally absent — channel requires expo-updates + updates.url.
+  assert.equal(eas.build.development.channel, undefined);
+  assert.equal(eas.build['development-simulator']?.channel, undefined);
+  assert.equal(eas.build.preview.channel, undefined);
+  assert.equal(eas.build.production.channel, undefined);
+  assert.equal(
+    eas.build.development.env.EXPO_PUBLIC_EAS_PROJECT_ID,
+    '3367bca4-a9ea-4131-8598-6a92bc6d2b62'
+  );
 });
 
 test('static app.json removed in favor of app.config.ts', () => {

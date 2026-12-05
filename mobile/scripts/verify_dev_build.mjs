@@ -42,6 +42,21 @@ test('eas development profile is device Dev Client', () => {
     eas.build.production.env.EXPO_PUBLIC_API_BASE_URL,
     undefined
   );
+  // No EAS Update channel until OTA is explicitly enabled.
+  assert.equal(eas.build.development.channel, undefined);
+  assert.equal(
+    eas.build.development.env.EXPO_PUBLIC_EAS_PROJECT_ID,
+    '3367bca4-a9ea-4131-8598-6a92bc6d2b62'
+  );
+});
+
+test('OTA disabled and expo-updates not required for Dev Build', () => {
+  const cfg = read('app.config.ts');
+  assert.match(cfg, /updates:\s*\{[\s\S]*enabled:\s*false/);
+  assert.match(cfg, /3367bca4-a9ea-4131-8598-6a92bc6d2b62/);
+  assert.match(cfg, /ITSAppUsesNonExemptEncryption:\s*false/);
+  const pkg = JSON.parse(read('package.json'));
+  assert.equal(pkg.dependencies['expo-updates'], undefined);
 });
 
 test('deep link scheme is wasewase-dev', () => {
