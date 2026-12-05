@@ -107,13 +107,10 @@ class TimetableBearerTests(TestCase):
     def test_unrelated_non_v1_path_not_bearer_authed(self):
         """Expanding timetable must not open arbitrary /api/* paths."""
         token = self._login()
-        # /api/push-token/ is still outside the allowlist.
-        res = Client(REMOTE_ADDR="198.51.100.96").post(
-            "/api/push-token/",
-            data=json.dumps({"token": "fake"}),
-            content_type="application/json",
+        # Classic unread summary stays outside the Bearer allowlist.
+        res = Client(REMOTE_ADDR="198.51.100.96").get(
+            "/api/dm/unread-summary/",
             HTTP_AUTHORIZATION=f"Bearer {token}",
         )
-        # Without session, login_required-style endpoints redirect/401/403 —
-        # but must NOT return a successful authenticated write via Bearer.
+        # Without session cookie, login_required should not succeed via Bearer.
         self.assertNotEqual(res.status_code, 200)
