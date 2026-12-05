@@ -98,7 +98,15 @@ export default function DiscoverScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>見つける</Text>
+        <View style={styles.titleRow}>
+          <Text style={styles.title}>見つける</Text>
+          <Pressable
+            onPress={() => router.push('/flea/trades')}
+            accessibilityRole="link"
+          >
+            <Text style={styles.tradesLink}>取引</Text>
+          </Pressable>
+        </View>
         <Text style={styles.lead}>
           ユーザー・投稿・フリマ・授業をまとめて検索
         </Text>
@@ -223,7 +231,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: brand.border,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   title: { ...typography.title, color: brand.ink },
+  tradesLink: { ...typography.meta, color: brand.wine, fontWeight: '700' },
   lead: { ...typography.meta, color: brand.muted },
   input: {
     marginTop: spacing.xs,

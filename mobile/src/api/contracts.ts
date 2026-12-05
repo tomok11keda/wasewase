@@ -133,3 +133,23 @@ export type MeProfilePatch = {
   department?: string;
   grade?: string;
 };
+
+export type {
+  ChatMessage,
+  DmAuthor,
+  DmInboxPayload,
+  DmInboxTab,
+  DmMessagesPage,
+  DmRoomDetail,
+  DmRoomPayload,
+  DmSendResult,
+  DmStartResult,
+  InboxItem,
+} from '@/src/api/dmTypes';
+
+export type {
+  NotificationItem,
+  NotificationsMarkReadPayload,
+  NotificationsPayload,
+  NotificationsUnreadPayload,
+} from '@/src/api/notificationTypes';

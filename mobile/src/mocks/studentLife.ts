@@ -52,6 +52,15 @@ export type FleaProductDetail = FleaProductCard & {
   can_review: boolean;
   can_delete: boolean;
   buyer: SearchAuthor | null;
+  show_trade_link?: boolean;
+  trade_chat_room_id?: number | null;
+  can_contact_seller?: boolean;
+  user_chat_room?: { id: number; deal_status: string } | null;
+  seller_chat_rooms?: {
+    id: number;
+    deal_status: string;
+    buyer: SearchAuthor | null;
+  }[];
 };
 
 export type FleaListResponse = {
@@ -812,6 +821,11 @@ export async function mockFleaProduct(
       can_review: false,
       can_delete: false,
       buyer: null,
+      show_trade_link: false,
+      trade_chat_room_id: null,
+      can_contact_seller: card.is_available || card.is_pending,
+      user_chat_room: null,
+      seller_chat_rooms: [],
     },
   };
 }
