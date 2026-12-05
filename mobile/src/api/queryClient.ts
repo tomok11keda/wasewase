@@ -15,3 +15,6 @@ export function createAppQueryClient(): QueryClient {
     },
   });
 }
+
+/** Shared client — AuthProvider clears on logout to prevent cross-account leak. */
+export const queryClient = createAppQueryClient();
