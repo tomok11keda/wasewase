@@ -1,6 +1,6 @@
 # WaseWase 2.0 — Feature Parity Matrix
 
-Tip: `cursor/rn-phase4-parity-e87e` (Phase 4 on #29)
+Tip: Phase 5 WS-A on Phase 4 (`cursor/rn-ws-a-ci-perf-e87e`)
 
 | Area | Feature | RN status | Missing |
 |------|---------|-----------|---------|
@@ -13,8 +13,10 @@ Tip: `cursor/rn-phase4-parity-e87e` (Phase 4 on #29)
 | Timetable | slots + enroll sync | **done** | other-user view |
 | Courses | discover, enroll, talk, reviews | **done** | OfficialClass (#4), msg delete |
 | Coupons | tab | **flagged** | business |
-| Orgs / settings | — | **missing** | — |
-| Real API readiness | docs + smoke harness | **done** | iPhone 実機待ち |
+| Orgs / settings | — | **missing** | WS-B target |
+| Real API readiness | docs + smoke + seed + CI | **done** | iPhone 実機待ち |
+| GitHub Actions | `rn-ci.yml` mobile+django | **done** | — |
+| Perf probe | wall-clock API timings | **done** | UI FPS 実機未測定 |
 
 ## Bearer allowlist
 `/api/v1/*`, `/api/timetable/*`, `/api/push-token/`

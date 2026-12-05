@@ -88,6 +88,12 @@ async function main() {
   const inbox = await req('/api/v1/dm/inbox/?tab=all', { token: access });
   console.log('DM_INBOX', inbox.status);
 
+  const groups = await req('/api/v1/dm/groups/', { token: access });
+  console.log('DM_GROUPS', groups.status);
+
+  const reqs = await req('/api/v1/dm/message-requests/', { token: access });
+  console.log('DM_REQUESTS', reqs.status);
+
   const notif = await req('/api/v1/notifications/?mark_read=0', {
     token: access,
   });
@@ -95,6 +101,18 @@ async function main() {
 
   const courses = await req('/api/v1/courses/discover/', { token: access });
   console.log('COURSES', courses.status);
+
+  const timetable = await req('/api/timetable/slots/', { token: access });
+  console.log('TIMETABLE', timetable.status);
+
+  const flea = await req('/api/v1/flea/', { token: access });
+  console.log('FLEA', flea.status);
+
+  const orgsMe = await req('/api/v1/me/organizations/', { token: access });
+  console.log('ME_ORGS', orgsMe.status);
+
+  const search = await req('/api/v1/search/?q=a&tab=all', { token: access });
+  console.log('SEARCH', search.status);
 
   const refreshed = await req('/api/v1/native/auth/refresh/', {
     method: 'POST',
