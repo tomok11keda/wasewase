@@ -59,8 +59,8 @@ Cross-links: [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRA
 
 | ID | Gap | Notes |
 |----|-----|-------|
-| P2-1 | **Coupons** | `featureFlags.couponsEnabled = false`; tab shows preview. Do not block cutover. |
-| P2-2 | **Discover flea IA moves** | Product decision deferred; keep flea entry points as on tip. |
+| P2-1 | **Coupons** | Not a student tab (prod parity: 5th tab is フリマ). `couponsEnabled=false`. Future tab only after flea→Discover IA. |
+| P2-2 | **Discover flea IA moves** | Deferred; until then keep independent フリマ tab + flea deep links. |
 | P2-3 | **Nice-to-have polish** | DM share cards; in-room group invite UI; delete message; rich notification deep links; other-user timetable view; course talk message delete; etc. (see parity matrix “Missing” column). |
 
 ---

@@ -43,7 +43,12 @@ export const typography = {
 
 /** Feature flags for scaffolded surfaces (no business rollout yet). */
 export const featureFlags = {
-  /** Coupons tab remains visible but clearly marked as preview. */
+  /**
+   * Coupons are NOT a student bottom tab for the first RN release.
+   * Production parity tabs: ホーム / 見つける / 時間割 / 授業 / フリマ.
+   * Future IA may move flea into Discover and promote coupons to a tab —
+   * until then keep this false and do not register a coupons tab.
+   */
   couponsEnabled: false,
 } as const;
 

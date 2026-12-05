@@ -10,17 +10,22 @@ import test from 'node:test';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
 
-test('five tab routes exist', () => {
+test('five tab routes match production parity', () => {
   for (const name of [
     'index.tsx',
     'discover.tsx',
     'timetable.tsx',
     'courses.tsx',
-    'coupons.tsx',
+    'flea.tsx',
   ]) {
     assert.ok(existsSync(join(root, 'app/(tabs)', name)), name);
   }
+  assert.equal(existsSync(join(root, 'app/(tabs)/coupons.tsx')), false);
   assert.equal(existsSync(join(root, 'app/(tabs)/two.tsx')), false);
+  const layout = read('app/(tabs)/_layout.tsx');
+  assert.match(layout, /name="flea"/);
+  assert.match(layout, /title: 'フリマ'/);
+  assert.doesNotMatch(layout, /name="coupons"/);
 });
 
 test('live network stays disabled in api config defaults', () => {

@@ -13,7 +13,8 @@ Tip: `cursor/rn-phase5-parity-e87e` (Phase 5 on #34 / Phase 4 tip)
 | Flea exhibit | create multipart + delete own | **done** | edit APIなし（Django未提供） |
 | Timetable | slots + enroll sync | **done** | other-user view |
 | Courses | discover, enroll, talk, reviews | **done** | OfficialClass (#4), msg delete |
-| Coupons | tab | **flagged** | business |
+| Tabs (IA) | ホーム/見つける/時間割/授業/フリマ | **done** (prod parity) | Coupons not a student tab |
+| Coupons | — | **deferred** (no student tab) | business + future tab after flea→Discover |
 | Orgs | search/list/detail/posts/events/join chat | **done** | org-follow APIなし; 管理系詳細 |
 | Settings | account hub, logout, avatar, block, bookmarks | **done** | mute / notif prefs / account delete APIなし |
 | Real API readiness | docs + smoke + seed + CI | **done** | iPhone 実機待ち |

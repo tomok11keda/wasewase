@@ -66,7 +66,7 @@ test('discover / timetable / courses screens wired', () => {
   assert.match(discover, /\/posts\/\$\{/);
   assert.match(discover, /\/flea\/\$\{/);
   assert.match(discover, /\/courses\/\$\{/);
-  assert.match(discover, /couponsEnabled|クーポン/);
+  assert.doesNotMatch(discover, /クーポンタブ/);
 
   const timetable = read('app/(tabs)/timetable.tsx');
   assert.match(timetable, /fetchTimetableSlots/);
@@ -77,6 +77,13 @@ test('discover / timetable / courses screens wired', () => {
   assert.match(courses, /fetchCoursesDiscover/);
   assert.match(courses, /fetchCoursesSearch/);
   assert.match(courses, /\/courses\/\$\{/);
+
+  assert.ok(existsSync(join(root, 'app/(tabs)/flea.tsx')));
+  const fleaTab = read('app/(tabs)/flea.tsx');
+  assert.match(fleaTab, /fetchFleaList/);
+  assert.match(fleaTab, /\/flea\/exhibit/);
+  assert.match(fleaTab, /\/flea\/trades/);
+  assert.match(fleaTab, /\/flea\/\$\{/);
 
   assert.ok(existsSync(join(root, 'app/flea/[id].tsx')));
   assert.ok(existsSync(join(root, 'app/courses/[id].tsx')));
@@ -94,10 +101,13 @@ test('stack layout registers flea and courses detail', () => {
   assert.match(layout, /courses\/\[id\]/);
 });
 
-test('coupons remain flagged preview without business logic', () => {
-  const coupons = read('app/(tabs)/coupons.tsx');
-  assert.match(coupons, /featureFlags\.couponsEnabled|プレビュー|未着手/);
-  assert.doesNotMatch(coupons, /fetchCoupon|redeem|purchase/);
+test('coupons are not a student tab (production parity)', () => {
+  assert.equal(existsSync(join(root, 'app/(tabs)/coupons.tsx')), false);
+  const theme = read('constants/theme.ts');
+  assert.match(theme, /couponsEnabled:\s*false/);
+  const tabs = read('app/(tabs)/_layout.tsx');
+  assert.doesNotMatch(tabs, /name="coupons"/);
+  assert.match(tabs, /name="flea"/);
 });
 
 test('mock Japanese dummy data present', () => {

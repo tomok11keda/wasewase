@@ -60,7 +60,9 @@ test('discover search surfaces organizations', () => {
   assert.match(discover, /organization/);
   assert.match(discover, /\/organizations\/\$\{/);
   assert.match(discover, /\/organizations/);
-  assert.match(discover, /\/flea\/exhibit/);
+  // Exhibit / trades live on the フリマ tab (production parity), not Discover header.
+  const fleaTab = read('app/(tabs)/flea.tsx');
+  assert.match(fleaTab, /\/flea\/exhibit/);
   const mock = read('src/mocks/studentLife.ts');
   assert.match(mock, /kind: 'organization'/);
   assert.match(mock, /listMockOrganizationsForSearch/);
@@ -155,8 +157,13 @@ test('stack layout registers phase5 routes', () => {
   assert.match(layout, /settings\/bookmarks/);
 });
 
-test('coupons remain flagged without business body', () => {
-  const coupons = read('app/(tabs)/coupons.tsx');
-  assert.match(coupons, /preview|準備|フラグ|couponsEnabled|パートナー/i);
-  assert.doesNotMatch(coupons, /redeemCoupon|stripe|checkout/i);
+test('coupons stay off-tab; flea is the fifth production tab', () => {
+  assert.equal(existsSync(join(root, 'app/(tabs)/coupons.tsx')), false);
+  assert.ok(existsSync(join(root, 'app/(tabs)/flea.tsx')));
+  const fleaTab = read('app/(tabs)/flea.tsx');
+  assert.match(fleaTab, /fetchFleaList/);
+  assert.doesNotMatch(fleaTab, /redeemCoupon|stripe|checkout/i);
+  const layout = read('app/(tabs)/_layout.tsx');
+  assert.match(layout, /name="flea"/);
+  assert.doesNotMatch(layout, /name="coupons"/);
 });

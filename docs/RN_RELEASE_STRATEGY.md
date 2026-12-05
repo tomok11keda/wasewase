@@ -22,8 +22,16 @@
 6. EAS Update channel plan (no OTA without approval)
 7. App Store phased release; Capacitor remains rollback until metrics OK
 
+## Bottom tabs (first RN store release)
+
+Match production Capacitor:
+
+`ホーム → 見つける → 時間割 → 授業 → フリマ`
+
+Coupons are **not** shown to students. A future IA may move flea into Discover and promote coupons to a tab — until then keep flea as the 5th tab and leave `featureFlags.couponsEnabled = false`.
+
 ## Do not block cutover on
 
-- Coupons (feature-flagged)
+- Coupons (deferred; no student tab)
 - Flea IA move into Discover (deferred product decision)
 - Course-master research `#4` until renumbered

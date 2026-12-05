@@ -5,6 +5,11 @@ import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 
+/**
+ * First RN store release keeps production Capacitor tab parity:
+ * ホーム → 見つける → 時間割 → 授業 → フリマ
+ * Coupons are not a student tab yet (future: after flea moves into Discover).
+ */
 export default function TabLayout() {
   const colorScheme = useColorScheme() ?? 'light';
   const palette = Colors[colorScheme];
@@ -80,12 +85,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="coupons"
+        name="flea"
         options={{
-          title: 'クーポン',
+          title: 'フリマ',
           tabBarIcon: ({ color }) => (
             <SymbolView
-              name={{ ios: 'ticket.fill', android: 'local_activity', web: 'local_activity' }}
+              name={{
+                ios: 'bag.fill',
+                android: 'shopping_bag',
+                web: 'shopping_bag',
+              }}
               tintColor={color}
               size={26}
             />

@@ -12,7 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { brand, featureFlags, radii, spacing, typography } from '@/constants/theme';
+import { brand, radii, spacing, typography } from '@/constants/theme';
 import { queryKeys } from '@/src/api/queryKeys';
 import { fetchSearch, type SearchTab } from '@/src/api/search';
 import { useAuth } from '@/src/auth/AuthProvider';
@@ -113,18 +113,6 @@ export default function DiscoverScreen() {
             >
               <Text style={styles.tradesLink}>団体</Text>
             </Pressable>
-            <Pressable
-              onPress={() => router.push('/flea/exhibit')}
-              accessibilityRole="link"
-            >
-              <Text style={styles.tradesLink}>出品</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/flea/trades')}
-              accessibilityRole="link"
-            >
-              <Text style={styles.tradesLink}>取引</Text>
-            </Pressable>
           </View>
         </View>
         <Text style={styles.lead}>
@@ -157,11 +145,6 @@ export default function DiscoverScreen() {
             );
           })}
         </View>
-        {!featureFlags.couponsEnabled ? (
-          <Text style={styles.flagNote}>
-            クーポンタブはパートナー準備中のプレビュー枠です（ビジネス実装なし）。
-          </Text>
-        ) : null}
       </View>
 
       {deferredQ.length === 0 ? (
@@ -292,7 +275,6 @@ const styles = StyleSheet.create({
   tabActive: { backgroundColor: brand.wineSoft },
   tabText: { ...typography.meta, color: brand.muted },
   tabTextActive: { color: brand.wine, fontWeight: '700' },
-  flagNote: { ...typography.meta, color: brand.muted, marginTop: spacing.xs },
   list: { paddingBottom: spacing.xxl },
   row: {
     backgroundColor: brand.surface,
