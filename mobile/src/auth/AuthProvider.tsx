@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { ApiClientError, setMemoryAccessToken } from '@/src/api/client';
+import { queryClient } from '@/src/api/queryClient';
 import * as authApi from '@/src/auth/authApi';
 import { clearTokens, loadTokens, saveTokens } from '@/src/auth/tokenStore';
 import type { AuthStatus, MePayload } from '@/src/auth/types';
@@ -146,6 +147,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(null);
     setPendingToken(null);
     setStatus('unauthenticated');
+    queryClient.clear();
   }, []);
 
   const clearError = useCallback(() => setErrorMessage(null), []);

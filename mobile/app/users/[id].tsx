@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { FeedPostCard } from '@/components/FeedPostCard';
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import type { ProfilePayload, TimelinePost } from '@/src/api/contracts';
+import { startDm } from '@/src/api/dm';
 import {
   fetchProfile,
   fetchProfilePosts,
@@ -29,6 +30,8 @@ export default function ProfileScreen() {
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
+  const [dmBusy, setDmBusy] = useState(false);
+  const [dmError, setDmError] = useState<string | null>(null);
 
   const profileQuery = useQuery({
     queryKey: queryKeys.profile(profileId, userId),
@@ -155,35 +158,74 @@ export default function ProfileScreen() {
           <Text style={styles.followBtnText}>プロフィールを編集</Text>
         </Pressable>
       ) : (
-        <Pressable
-          style={[
-            styles.followBtn,
-            profile.is_following && styles.followingBtn,
-            followMutation.isPending && styles.disabled,
-          ]}
-          disabled={followMutation.isPending || status !== 'authenticated'}
-          onPress={() => {
-            if (status !== 'authenticated') {
-              router.push('/login');
-              return;
-            }
-            followMutation.mutate();
-          }}
-        >
-          <Text
+        <View style={styles.actionRow}>
+          <Pressable
             style={[
-              styles.followBtnText,
-              profile.is_following && styles.followingBtnText,
+              styles.followBtn,
+              profile.is_following && styles.followingBtn,
+              followMutation.isPending && styles.disabled,
             ]}
+            disabled={followMutation.isPending || status !== 'authenticated'}
+            onPress={() => {
+              if (status !== 'authenticated') {
+                router.push('/login');
+                return;
+              }
+              followMutation.mutate();
+            }}
           >
-            {profile.follow_state === 'requested'
-              ? 'リクエスト中'
-              : profile.is_following
-                ? 'フォロー中'
-                : 'フォロー'}
-          </Text>
-        </Pressable>
+            <Text
+              style={[
+                styles.followBtnText,
+                profile.is_following && styles.followingBtnText,
+              ]}
+            >
+              {profile.follow_state === 'requested'
+                ? 'リクエスト中'
+                : profile.is_following
+                  ? 'フォロー中'
+                  : 'フォロー'}
+            </Text>
+          </Pressable>
+          {profile.can_send_dm ? (
+            <Pressable
+              style={[styles.dmBtn, dmBusy && styles.disabled]}
+              disabled={dmBusy}
+              onPress={() => {
+                if (status !== 'authenticated') {
+                  router.push('/login');
+                  return;
+                }
+                void (async () => {
+                  setDmBusy(true);
+                  setDmError(null);
+                  try {
+                    if (profile.dm_room_id) {
+                      router.push(`/dm/${profile.dm_room_id}`);
+                      return;
+                    }
+                    const result = await startDm(profile.user.id);
+                    router.push(`/dm/${result.room_id}`);
+                  } catch (err) {
+                    setDmError(
+                      err instanceof Error
+                        ? err.message
+                        : 'メッセージを開始できませんでした'
+                    );
+                  } finally {
+                    setDmBusy(false);
+                  }
+                })();
+              }}
+            >
+              <Text style={styles.dmBtnText}>
+                {dmBusy ? '開いています…' : 'メッセージ'}
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
       )}
+      {dmError ? <Text style={styles.dmError}>{dmError}</Text> : null}
 
       {profile.is_private && !profile.can_view_content ? (
         <Text style={styles.lock}>非公開アカウントです</Text>
@@ -285,6 +327,12 @@ const styles = StyleSheet.create({
   stat: { alignItems: 'center' },
   statValue: { ...typography.section, color: brand.ink },
   statLabel: { ...typography.meta, color: brand.muted },
+  actionRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
   followBtn: {
     alignSelf: 'center',
     backgroundColor: brand.wine,
@@ -299,6 +347,21 @@ const styles = StyleSheet.create({
     borderColor: brand.wine,
   },
   followingBtnText: { color: brand.wine },
+  dmBtn: {
+    alignSelf: 'center',
+    backgroundColor: brand.surface,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.wine,
+  },
+  dmBtnText: { color: brand.wine, fontWeight: '700' },
+  dmError: {
+    ...typography.meta,
+    color: brand.danger,
+    textAlign: 'center',
+  },
   disabled: { opacity: 0.5 },
   lock: { ...typography.body, color: brand.muted, textAlign: 'center' },
   section: {

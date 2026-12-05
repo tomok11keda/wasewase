@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FlashList } from '@shopify/flash-list';
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef } from 'react';
@@ -17,6 +17,7 @@ import { FeedSkeleton } from '@/components/FeedSkeleton';
 import { brand, spacing, typography } from '@/constants/theme';
 import { apiConfig } from '@/src/api/config';
 import { patchPostInHomeCache } from '@/src/api/cacheUpdates';
+import { fetchNotificationsUnread } from '@/src/api/notifications';
 import { queryKeys } from '@/src/api/queryKeys';
 import {
   dedupeTimelinePosts,
@@ -34,6 +35,17 @@ export default function HomeScreen() {
   const requestCountRef = useRef(0);
   const queryClient = useQueryClient();
   const likingIdRef = useRef<number | null>(null);
+
+  const notifUnreadQuery = useQuery({
+    queryKey: queryKeys.notifUnread(userId),
+    enabled: status === 'authenticated',
+    queryFn: async ({ signal }) => {
+      const data = await fetchNotificationsUnread({ signal });
+      return data.unread_count;
+    },
+    staleTime: 20_000,
+  });
+  const notifUnread = notifUnreadQuery.data ?? 0;
 
   const feedQuery = useInfiniteQuery({
     queryKey: queryKeys.homeTimeline(userId, 'all'),
@@ -207,14 +219,51 @@ export default function HomeScreen() {
             <Text style={styles.brand}>わせわせ</Text>
             <Text style={styles.sub}>ホーム · FlashList</Text>
           </View>
-          <Pressable
-            onPress={openCompose}
-            style={styles.composeHeaderBtn}
-            accessibilityRole="button"
-            accessibilityLabel="投稿する"
-          >
-            <Text style={styles.composeHeaderText}>投稿</Text>
-          </Pressable>
+          <View style={styles.headerActions}>
+            <Pressable
+              onPress={() => {
+                if (status !== 'authenticated') {
+                  router.push('/login');
+                  return;
+                }
+                router.push('/notifications');
+              }}
+              style={styles.headerIconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="通知"
+            >
+              <Text style={styles.headerIconText}>通知</Text>
+              {notifUnread > 0 ? (
+                <View style={styles.headerBadge}>
+                  <Text style={styles.headerBadgeText}>
+                    {notifUnread > 99 ? '99+' : notifUnread}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                if (status !== 'authenticated') {
+                  router.push('/login');
+                  return;
+                }
+                router.push('/dm');
+              }}
+              style={styles.headerIconBtn}
+              accessibilityRole="button"
+              accessibilityLabel="メッセージ"
+            >
+              <Text style={styles.headerIconText}>DM</Text>
+            </Pressable>
+            <Pressable
+              onPress={openCompose}
+              style={styles.composeHeaderBtn}
+              accessibilityRole="button"
+              accessibilityLabel="投稿する"
+            >
+              <Text style={styles.composeHeaderText}>投稿</Text>
+            </Pressable>
+          </View>
         </View>
         <Text style={styles.authMeta}>{authLabel}</Text>
         <View style={styles.authRow}>
@@ -267,6 +316,30 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   headerTitles: { flex: 1 },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  headerIconBtn: {
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: 8,
+    backgroundColor: brand.wineSoft,
+    position: 'relative',
+  },
+  headerIconText: { ...typography.meta, color: brand.wine, fontWeight: '700' },
+  headerBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    minWidth: 16,
+    paddingHorizontal: 4,
+    borderRadius: 8,
+    backgroundColor: brand.wine,
+    alignItems: 'center',
+  },
+  headerBadgeText: { ...typography.badge, color: '#fff', fontSize: 9 },
   brand: { ...typography.title, color: brand.wine },
   sub: { ...typography.meta, color: brand.muted, marginTop: 2 },
   composeHeaderBtn: {

@@ -87,6 +87,18 @@ function RootLayoutNav() {
             options={{ title: '授業', presentation: 'card' }}
           />
           <Stack.Screen
+            name="dm/index"
+            options={{ title: 'メッセージ', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="dm/[roomId]"
+            options={{ title: 'チャット', presentation: 'card' }}
+          />
+          <Stack.Screen
+            name="notifications"
+            options={{ title: '通知', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="modal"
             options={{ presentation: 'modal', title: 'WaseWase 2.0' }}
           />
