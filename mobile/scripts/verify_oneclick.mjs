@@ -14,13 +14,21 @@ test('one-click script refuses production DB and starts LAN Django + Expo Go', (
   assert.match(sh, /DATABASE_URL/);
   assert.match(sh, /REFUSING/);
   assert.match(sh, /prepare_iphone_dev_db/);
-  assert.match(sh, /0\.0\.0\.0:8000/);
+  assert.match(sh, /PORT_IN_USE/);
+  assert.match(sh, /--noreload/);
+  assert.match(sh, /AUTH_DB_OK/);
+  assert.match(sh, /LOGIN_FLOW_OK/);
   assert.match(sh, /expo start --go --lan/);
   assert.match(sh, /LOGIN_API_PROBE/);
   assert.match(sh, /IPHONE_READY/);
   assert.doesNotMatch(sh, /onrender\.com/);
   // Tunnel alone is not claimed as API path.
   assert.doesNotMatch(sh, /expo start --go --tunnel/);
+});
+
+test('browse-mode allowlist includes native JWT auth paths', () => {
+  const src = readRepo('app/browse_mode_services.py');
+  assert.match(src, /\/api\/v1\/native/);
 });
 
 test('seed + prepare use demo credentials matching login UI', () => {

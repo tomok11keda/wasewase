@@ -63,6 +63,13 @@ class NativeJwtAuthTests(TestCase):
         self.assertEqual(res.status_code, 404)
         self.assertEqual(res.json()["error"], "native_auth_disabled")
 
+    def test_login_succeeds_when_browse_mode_gate_enabled(self):
+        """Anonymous native login must not be blocked as student-data 401."""
+        with override_settings(BROWSE_MODE_GATE_ENABLED=True):
+            res = self._login()
+        self.assertEqual(res.status_code, 200, res.content)
+        self.assertTrue(res.json().get("access_token"))
+
     def test_login_success_issues_tokens_without_session(self):
         res = self._login()
         self.assertEqual(res.status_code, 200)

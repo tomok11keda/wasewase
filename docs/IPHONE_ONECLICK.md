@@ -42,6 +42,7 @@ kill "$(cat .data/pids/django.pid)"
 | 症状 | 原因 | 対処 |
 |------|------|------|
 | ログインできない | 旧 seed が無く `demo@` が未作成 / mock 資格情報で空 DB | `npm run prepare:iphone-db` 後に再起動 |
+| `LOGIN_API_PROBE` 401 `unauthorized` | 別プロセスが :8000 を占有 / Browse gate が native を遮断 | 占有プロセスを kill、または `WASE_DJANGO_PORT=8010 npm run dev:iphone:api`（tip は native を allowlist 済み） |
 | QR は出るが API 不通 | Expo **tunnel** だけ使い Django に届かない | 必ず `dev:iphone:api`（`--lan`）と同一 Wi‑Fi |
 | DisallowedHost | LAN IP 未許可 | スクリプトが ALLOWED_HOSTS に LAN を入れる |
 | Cloud Agent 上で実行 | iPhone から VM に到達不能 | **Mac 上で** `npm run dev:iphone:api` |
