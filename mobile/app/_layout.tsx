@@ -95,6 +95,10 @@ function RootLayoutNav() {
             options={{ title: '授業', presentation: 'card' }}
           />
           <Stack.Screen
+            name="courses/talk/[roomId]"
+            options={{ title: '授業トーク', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="dm/index"
             options={{ title: 'メッセージ', presentation: 'card' }}
           />

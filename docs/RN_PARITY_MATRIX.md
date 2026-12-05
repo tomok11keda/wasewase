@@ -13,7 +13,7 @@ Tip: `cursor/rn-phase3-comms-e87e` (Phase 3: push Bearer + DM/notifications + ma
 | Discover | Search | `/api/v1/search/` | **done** | communities board |
 | Flea | Detail + purchase/consult + trade chat | `/api/v1/flea/*` | **partial** | exhibit create, payment (N/A) |
 | Timetable | Slots CRUD | `/api/timetable/*` | **done** (Bearer) | other-user view |
-| Courses | Discover/detail/reviews | `/api/v1/courses/*` | **partial** | enroll/talk/write review |
+| Courses | Discover/detail/enroll/talk/reviews | `/api/v1/courses/*` | **done** (mock-safe) | leave-talk UI, OfficialClass N/A |
 | Coupons | Tab | — | **flagged** | business |
 | Orgs/events | — | v1 orgs | **missing** | — |
 | Settings | Privacy/linked/blocked | partial | **missing** | — |

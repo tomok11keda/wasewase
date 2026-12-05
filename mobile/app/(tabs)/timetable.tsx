@@ -95,15 +95,29 @@ export default function TimetableScreen() {
         <Text style={styles.lead}>
           マスをタップして科目名・教室を編集（{filledCount}コマ）
         </Text>
-        <Pressable
-          style={styles.visibility}
-          onPress={() => visibilityMutation.mutate()}
-          disabled={visibilityMutation.isPending}
-        >
-          <Text style={styles.visibilityText}>
-            {isPublic ? '公開中' : '非公開'} · タップで切替
-          </Text>
-        </Pressable>
+        <Text style={styles.syncNote}>
+          履修登録した授業は時間割に反映されます。表示が古いときは下の更新を使ってください。
+        </Text>
+        <View style={styles.headerActions}>
+          <Pressable
+            style={styles.visibility}
+            onPress={() => visibilityMutation.mutate()}
+            disabled={visibilityMutation.isPending}
+          >
+            <Text style={styles.visibilityText}>
+              {isPublic ? '公開中' : '非公開'} · タップで切替
+            </Text>
+          </Pressable>
+          <Pressable
+            style={styles.refresh}
+            onPress={() => void slotsQuery.refetch()}
+            disabled={slotsQuery.isFetching}
+          >
+            <Text style={styles.refreshText}>
+              {slotsQuery.isFetching ? '更新中…' : '履修枠を更新'}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {slotsQuery.isPending && !slotsQuery.data ? (
@@ -293,15 +307,32 @@ const styles = StyleSheet.create({
   },
   title: { ...typography.title, color: brand.ink },
   lead: { ...typography.meta, color: brand.muted },
+  syncNote: { ...typography.meta, color: brand.muted, marginTop: spacing.xs },
+  headerActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+    alignItems: 'center',
+  },
   visibility: {
     alignSelf: 'flex-start',
-    marginTop: spacing.xs,
     backgroundColor: brand.wineSoft,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.xs,
     borderRadius: radii.sm,
   },
   visibilityText: { ...typography.meta, color: brand.wine, fontWeight: '700' },
+  refresh: {
+    alignSelf: 'flex-start',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
+    backgroundColor: brand.canvas,
+  },
+  refreshText: { ...typography.meta, color: brand.ink, fontWeight: '700' },
   center: {
     flex: 1,
     alignItems: 'center',
