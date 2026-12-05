@@ -1,6 +1,7 @@
-# Open PR inventory (Phase 4 WS-D)
+# Open PR inventory (Phase 5 WS-C)
 
-Do not close. Do not merge to main from this agent.
+Do not close. Do not merge to main from this agent.  
+Main integration plan: [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CANDIDATE.md)
 
 | PR | Mergeable | Base | Head | Title |
 |----|-----------|------|------|-------|
@@ -25,10 +26,16 @@ Do not close. Do not merge to main from this agent.
 | #27 | MERGEABLE | `cursor/rn-parity-sprint-e87e` | `cursor/rn-ws-b-comms-e87e` | WS-B: Native DM inbox/chat + notifications |
 | #28 | MERGEABLE | `cursor/rn-parity-sprint-e87e` | `cursor/rn-ws-c-market-e87e` | WS-C: Marketplace purchase/consult/trade chat |
 | #29 | MERGEABLE | `cursor/rn-parity-sprint-e87e` | `cursor/rn-phase3-comms-e87e` | Phase 3 tip: push Bearer + DM/notifications + marketplace |
+| #30 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-ws-a-realapi-e87e` | WS-A: iPhone real-API readiness docs and smoke harness |
+| #31 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-ws-b-groupdm-e87e` | WS-B: Native Group DM and message requests |
+| #32 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-ws-c-courses-e87e` | WS-C: Course enroll, talk, and reviews |
+| #33 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-ws-d-migplan-e87e` | WS-D: Migration merge plan and open PR inventory |
+| #34 | MERGEABLE | `cursor/rn-phase3-comms-e87e` | `cursor/rn-phase4-parity-e87e` | Phase 4 tip: real-API readiness + group DM + courses |
 
 ## Notes
 
-- #4 CONFLICTING — renumber after #8 + JWT
-- #13 must not merge alone into shared DB
-- #29 Phase3 tip is parent for Phase4 streams
-- CI on #29: no checks reported at kickoff (not red)
+- #4 CONFLICTING — renumber to `0083+` after #8 + JWT rebase
+- #13 must not merge alone into shared DB (superseded by #17 decouple on RN tip)
+- #8 should land first for preferred linear `0081` sponsored → `0082` JWT
+- #34 Phase4 tip is parent for Phase5 readiness streams
+- DAG candidate branch (numbering proof only): `cursor/rn-main-mig-candidate-e87e` — **not** for main merge
