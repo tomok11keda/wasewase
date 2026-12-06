@@ -1,15 +1,16 @@
-# RN release gap review (Phase 6 WS-C)
+# RN release gap review (Phase 6 WS-C → tip refresh)
 
-Accuracy basis: React Native track through **Phase 5 tip** + **PR #40**, plus parity / migration / release strategy docs in this tip.  
+Accuracy basis: React Native track through **current RN tip** (tabs flea parity + EAS compile fixes), plus parity / migration / release strategy docs.  
 Agents do not operate physical iPhones; device rows remain open until a human checks them.
 
-| Tip | Branch | SHA (short) | Full OID |
-|-----|--------|-------------|----------|
-| Phase 5 product tip (**PR #38**) | `cursor/rn-phase5-parity-e87e` | `9682645` | `9682645f8c6ef24bff46ea269b419e57c5b7213b` |
-| iPhone one-click (**PR #40**) | `cursor/rn-iphone-oneclick-e87e` | `db15159` | `db15159d56202e17a78f74700a001fc4e4f3623c` |
-| This gap review branch | `cursor/rn-phase6-gap-e87e` | (extends #40 tip) | — |
+| Tip | Branch | SHA (short) | Notes |
+|-----|--------|-------------|-------|
+| Current RN tip | `cursor/rn-tabs-flea-parity-e87e` | `37fd9cf` | Includes #45–#47 (EAS + flea 5th tab) |
+| Phase 6 tip (**PR #44**) | `cursor/rn-phase6-mainready-e87e` | `68b97a9` | Ancestor; linear DAG 0081–0085 assembled here |
+| iPhone one-click (**PR #40**) | `cursor/rn-iphone-oneclick-e87e` | `db15159` | Ancestor |
+| Phase 5 product tip (**PR #38**) | `cursor/rn-phase5-parity-e87e` | `9682645` | Ancestor |
 
-`db15159` contains `9682645` (Phase 5 is an ancestor). Scope of this review = **#40 tip** unless a row names an earlier leaf.
+Unless a row says otherwise, “tip” below means **`37fd9cf`**.
 
 Cross-links: [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md) · [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CANDIDATE.md) · [`MIGRATION_MERGE_PLAN.md`](./MIGRATION_MERGE_PLAN.md) · [`PR_INVENTORY.md`](./PR_INVENTORY.md) · [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) · [`IPHONE_ONECLICK.md`](./IPHONE_ONECLICK.md) · [`IPHONE_REAL_API.md`](./IPHONE_REAL_API.md)
 
@@ -19,7 +20,7 @@ Cross-links: [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRA
 
 | Decision | Verdict | Why |
 |----------|---------|-----|
-| **(a) Merge RN tip → `main`** | **NO-GO** | Migration DAG collision (#8 / JWT `0082` / #4) not landed on main; ordered land + human approval still required. Do not solo-merge #13. See [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CANDIDATE.md). |
+| **(a) Merge RN tip → `main`** | **NO-GO** | `main` still leaf `0080`. Open PRs collide on `0081` numbering (#8 / #4 / historical JWT). **On the RN tip the DAG is already linearized** (`0081_sponsored_ad` → JWT `0082` → OfficialClass `0083–0085`); the remaining work is ordered land onto `main` + product models for #8/#4. Do not solo-merge #13. See [`MAIN_INTEGRATION_CANDIDATE.md`](./MAIN_INTEGRATION_CANDIDATE.md). |
 | **(b) App Store RN cutover** (`com.wasewase.app`) | **NO-GO** | All P0 rows open: no Dev Build soak, no push delivery proof, no SecureStore refresh soak for existing users, Capacitor still live by design. |
 | **(c) Continue Dev Build validation** | **GO** | Backend smoke / one-click / CI gates exist on tip; next human work is EAS Development Build soak on `com.wasewase.app.rn` against local/test Django only. |
 
@@ -31,7 +32,7 @@ Cross-links: [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRA
 
 | ID | Gap | Evidence on tip | Exit criteria |
 |----|-----|-----------------|---------------|
-| P0-1 | **Migration DAG collision (#8 / JWT / #4) not on main** | `main` leaf remains `0080`; tip has JWT `0082` dep **0080** (no `0081_sponsored_*`). #8 owns `0081_sponsored_ad`; #4 CONFLICTING on `0081`–`0083`. #13 must not land alone. | Preferred order: land **#8** → rebase JWT `0082` onto `0081` → renumber **#4** to `0083+` → disposable migrate OK → explicit human approve before any shared/prod migrate. |
+| P0-1 | **Migration numbering still unlanded on `main` (#8 / JWT / #4)** | **Current tip (`37fd9cf`) already has linear chain:** `0080` → `0081_sponsored_ad` → `0082_native_refresh_token` (**depends on `0081_sponsored_ad`**, not `0080`) → `0083–0085` OfficialClass (renumbered from #4). `main` leaf remains `0080` only. #8 MERGEABLE on `main`; #4 CONFLICTING (still owns old `0081–0083` names). Tip carries CreateModel for Sponsored/Official **without** full product ORM for those features (JWT `NativeRefreshToken` model exists). #13 must not land alone. | Preferred order onto `main`: land **#8** → land JWT with `0082` dep **`0081`** (as on tip; do not use #13 alone) → rebase/renumber **#4** to `0083+` with product models → disposable + staging migrate OK → human approve before shared/prod migrate. |
 | P0-2 | **No real-device Dev Build soak yet (Expo Go paused as soak path)** | Device validation package marks Dev Client as the real-API soak path; Expo Go remains a LAN smoke helper (`dev:iphone:api`) but is **not** the cutover soak. No checked-in human soak results. | Human completes [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) on an **EAS Development Build** (`com.wasewase.app.rn`), not Expo Go alone. |
 | P0-3 | **Push notification real delivery (Bearer push-token path, APNs)** | `/api/push-token/` Bearer allowlisted; `mobile/src/api/pushToken.ts` registers tokens only. No `expo-notifications` wiring / Expo Push / APNs end-to-end delivery proven. Parity matrix: “Expo Push delivery” still missing. | Device receives a real push on Dev Build; token register+unregister against local/test API; dual-write plan with Capacitor path documented before cutover. |
 | P0-4 | **Existing-user login migration / SecureStore refresh soak** | JWT + SecureStore exist in code; release strategy requires refresh-rotation soak. One-click / seed only prove synthetic `demo@` login. | Multi-session soak: kill app, restore session, rotate refresh, logout/relogin, clock skew / 401 recovery — on Dev Build with non-mock auth. |
@@ -61,7 +62,7 @@ Cross-links: [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRA
 |----|-----|-------|
 | P2-1 | **Coupons** | Not a student tab (prod parity: 5th tab is フリマ). `couponsEnabled=false`. Future tab only after flea→Discover IA. |
 | P2-2 | **Discover flea IA moves** | Deferred; until then keep independent フリマ tab + flea deep links. |
-| P2-3 | **Nice-to-have polish** | DM share cards; in-room group invite UI; delete message; rich notification deep links; other-user timetable view; course talk message delete; etc. (see parity matrix “Missing” column). |
+| P2-3 | **Nice-to-have polish** | DM share cards; in-room group invite UI; delete message; rich notification deep links; etc. **Timetable/courses Cap→RN gaps** (other-user timetable, course talk delete; OfficialClass deferred) are detailed in [`COURSES_TIMETABLE_GAP.md`](./COURSES_TIMETABLE_GAP.md) — next recommended RN work: (1) other-user timetable, (2) talk message delete. |
 
 ---
 
@@ -166,4 +167,4 @@ Do this on a Mac + physical iPhone on the same Wi‑Fi. Agents cannot check thes
 4. Parity closeout: flea edit / settings leftovers / org admin / deep links (P1)
 5. Cutover packet: Bundle ID flip plan + OTA policy + Capacitor rollback metrics (P0-5, P0-6, P1-6)
 
-Review date: Phase 6 WS-C (gap doc authoring on tip `db15159`).
+Review date: refreshed on tip `37fd9cf` (migration DAG / courses–timetable gap audit). Prior authoring: Phase 6 WS-C on `db15159`.

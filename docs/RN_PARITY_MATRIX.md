@@ -11,8 +11,8 @@ Tip: `cursor/rn-phase5-parity-e87e` (Phase 5 on #34 / Phase 4 tip)
 | Notifications | list, mark-read | **done** | rich deep links; prefs APIなし |
 | Flea trades | purchase/consult/chat | **done** | — |
 | Flea exhibit | create multipart + delete own | **done** | edit APIなし（Django未提供） |
-| Timetable | slots + enroll sync | **done** | other-user view |
-| Courses | discover, enroll, talk, reviews | **done** | OfficialClass (#4), msg delete |
+| Timetable | slots + enroll sync | **done** | other-user view (see `COURSES_TIMETABLE_GAP.md`) |
+| Courses | discover, enroll, talk, reviews | **done** | OfficialClass (#4 schema-only), talk msg delete (see `COURSES_TIMETABLE_GAP.md`) |
 | Tabs (IA) | ホーム/見つける/時間割/授業/フリマ | **done** (prod parity) | Coupons not a student tab |
 | Coupons | — | **deferred** (no student tab) | business + future tab after flea→Discover |
 | Orgs | search/list/detail/posts/events/join chat | **done** | org-follow APIなし; 管理系詳細 |

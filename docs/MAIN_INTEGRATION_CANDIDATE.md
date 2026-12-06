@@ -1,36 +1,44 @@
-# Main integration candidate (Phase 6 WS-A)
+# Main integration candidate (Phase 6 WS-A → tip refresh)
 
-Phase 6 base: PR **#40** tip `db15159` (`cursor/rn-iphone-oneclick-e87e`).  
-DAG proof branch: `cursor/rn-phase6-mig-e87e` (schema/DAG only — not a product merge of #8/#4).  
-`origin/main` leaf remains `app.0080_pushcampaign_timeline_post`.
+## Current facts (as of RN tip `37fd9cf`)
 
-**Safety verdict: NOT ready to merge to main yet.** Migrations can be linearized safely on disposable DBs; product merge still needs an explicit, ordered PR land with human approval. Do not solo-merge #13. Do not rewrite applied migration history on shared/prod DBs.
+| Ref | Leaf / chain |
+|-----|----------------|
+| `origin/main` (`0928635`) | `0080_pushcampaign_timeline_post` only |
+| RN tip `cursor/rn-tabs-flea-parity-e87e` (`37fd9cf`) | **Linear:** `0080` → `0081_sponsored_ad` → `0082_native_refresh_token` (**dep = `0081_sponsored_ad`**) → `0083–0085` OfficialClass |
+| PR #8 (`57fe641`, MERGEABLE → `main`) | Adds `0081_sponsored_ad` (ops identical to tip’s 0081) + product models/views |
+| PR #4 (`4c3d0a8`, CONFLICTING → `main`) | Still numbered `0081–0083` OfficialClass (ops match tip’s `0083–0085` after renumber) |
+| PR #13 | Parallel-leaf merge path — **do not land alone** |
 
-### Phase 6 linear chain (assembled on this tip)
+DAG proof origin: `cursor/rn-phase6-mig-e87e` / PR #41 (schema/DAG; Sponsored/Official CreateModel without full product ORM). Tip inherits that chain and adds RN product work (JWT model exists; SponsoredAd/OfficialClass **models still absent** on tip).
+
+**Safety verdict: NOT ready to merge RN tip wholesale to main.** Tip DAG is linearized for disposable verification; product land still needs ordered PRs + human approval. Do not rewrite applied migration history on shared/prod DBs. Do not solo-merge #13.
+
+### Current tip linear chain
 
 ```
 0080_pushcampaign_timeline_post
-  → 0081_sponsored_ad                    (#8)
-  → 0082_native_refresh_token            (JWT; dep 0081, not 0080)
-  → 0083_official_course_master          (#4 renumbered)
+  → 0081_sponsored_ad                    (#8 schema; tip has CreateModel only)
+  → 0082_native_refresh_token            (JWT; **depends on 0081_sponsored_ad**)
+  → 0083_official_course_master          (#4 renumbered; tip schema only)
   → 0084_official_class_import_history
   → 0085_official_class_search_indexes   ← leaf
 ```
 
 Verify: `python3 scripts/verify_migration_dag.py` → `DAG_OK_PHASE6_LINEAR_0085`.  
+Disposable fresh + upgrade: `python3 scripts/verify_migration_upgrade.py` (see that script).  
 Details: `docs/MIG_CANDIDATE_README.md`.
 
 ---
 
-## Prior notes (Phase 5 WS-C)
+## Historical notes (Phase 5 / early Phase 6 — do not treat as current tip)
 
-Investigation tip: `cursor/rn-ws-c-mainready-e87e` @ `e13f647` (Phase 4 parity).
+> **History only.** Before Phase 6 DAG assembly, the RN JWT lineage used `0082_native_refresh_token` with **dependency `0080`** and **no** `0081_sponsored_ad` on the product tip. Open PR branches still reflect that collision landscape.
 
-**PR #39** (`cursor/rn-main-mig-candidate-e87e`) was the Phase 5 **migration DAG proof only** — not the Phase 5 product tip (`#38` / `cursor/rn-phase5-parity-e87e`). Phase 6 re-applies the same linearization on #40.
+Investigation tip then: `cursor/rn-ws-c-mainready-e87e` @ `e13f647`.  
+**PR #39** was an earlier DAG proof only (not Phase 5 product tip `#38`).
 
----
-
-## Dependency graph (008x)
+### Historical open-PR collision graph (still true for unmerged #8 / #4 / #13)
 
 ```
 main / shared leaf
@@ -38,66 +46,57 @@ main / shared leaf
        │
        ├──────────────┬──────────────────────┐
        ▼              ▼                      ▼
- #8 0081_sponsored_ad   JWT tip 0082_native_refresh_token   #4 0081_official_course_master
-       │              (dep 0080 after #17)                   │
+ #8 0081_sponsored_ad   (historical JWT 0082 dep 0080)   #4 0081_official_course_master
+       │                                                     │
        │                                                     ▼
        │                                              #4 0082_official_class_import_history
        │                                                     │
        │                                                     ▼
        │                                              #4 0083_official_class_search_indexes
        │
- #13 (DO NOT land alone): renames JWT→0082, adds 0081_sponsored_ad + 0083_merge,
- then later #17 DELETES 0081_sponsored_ad + 0083_merge from the JWT lineage.
+ #13 (DO NOT land alone): parallel leaves + empty merge; later stacks deleted files.
 ```
 
-### Numbering collisions
-
-| Number | Owners | Status |
-|--------|--------|--------|
-| `0081` | #8 `sponsored_ad` · #10 originally `native_refresh_token` · #4 `official_course_master` | **triple collision** on filename |
-| `0082` | tip/JWT `native_refresh_token` (dep 0080) · #4 `official_class_import_history` · #13 JWT after rename | collision tip vs #4 |
-| `0083` | #13 empty merge · #4 `official_class_search_indexes` | collision if both land |
-
-RN Phase 0–4 tip already carries decoupled JWT `0082` (dep **0080** only). No `0081_sponsored_*`, no `0083_merge`.
+| Number | Historical owners | Status vs **current tip** |
+|--------|-------------------|---------------------------|
+| `0081` | #8 sponsored · early JWT · #4 official | Tip resolved as **sponsored**; #4 still conflicting on old names |
+| `0082` | historical JWT dep 0080 · #4 import history | Tip JWT **`0082` dep 0081**; #4 import → tip `0084` |
+| `0083` | #13 merge · #4 indexes | Tip OfficialClass master = `0083` |
 
 ---
 
-## Exact safe merge order (proposal)
+## Exact safe merge order (proposal) — still current
 
-1. **Land #8** (`0081_sponsored_ad` dep 0080) onto `main` first. Shared DB gains sponsored schema only.
-2. **Rebase JWT 0082 onto #8’s 0081** (see below), then land the JWT / Phase2 CSRF / RN stack (#10→#17→…→Phase4 tip / #34) so `0082_native_refresh_token` depends on **0081**, not 0080.
-3. **Supersede / close #13 without applying it alone** to any shared DB (see why below).
-4. **Renumber #4** OfficialClass chain to `0083+` **after** #8+#JWT leaves are stable; re-open/rebase #4; disposable migrate; then land.
-5. Mobile-only PRs (#9/#11/#16/#18/#20…) add **no** further Django migrations beyond JWT `0082`.
+1. **Land #8** (`0081_sponsored_ad` dep 0080) onto `main` first (schema + product).
+2. **Land JWT** with `0082` depending on **`0081_sponsored_ad`** (already true on RN tip — rebase/stack onto main+#8; do **not** re-introduce dep 0080).
+3. **Supersede / close #13** without applying it alone to any shared DB.
+4. **Rebase #4** OfficialClass to `0083–0085` after #8+#JWT leaf is stable; include product models; disposable migrate; then land.
+5. Mobile-only PRs add **no** further Django migrations beyond this chain.
 
-### Alternative (also safe, slightly messier)
+### Alternative (also safe, slightly messier) — historical option
 
-If JWT tip lands **before** #8 without rebasing:
+If a JWT tip with `0082` dep **0080** had landed **before** #8:
 
-- Keep tip `0082` dep **0080** and #8 `0081` dep **0080** as parallel leaves.
-- Add a **new empty merge** `0083_merge_sponsored_ad_native_jwt` depending on both.
-- Still renumber #4 to `0084+` after that merge exists.
-- Do **not** use #13’s historical delete path on a DB that already applied #13’s files.
+- Keep parallel leaves + empty merge, renumber #4 to `0084+`.
+- Prefer **not** to use this path now that the tip is already linearized.
 
-Preferred path remains **linear #8 → rebase JWT → #4 renumbered**.
+Preferred path remains **linear #8 → JWT (dep 0081) → #4 renumbered**.
 
 ---
 
-## How to rebase JWT `0082` onto #8’s `0081`
+## How JWT `0082` was pointed at #8’s `0081` (already done on tip)
 
-On a JWT/RN tip branch **after** #8 is on the integration base (or cherry-picked):
+On current RN tip this edit is **already applied**. For a fresh rebase onto `main`+#8:
 
 ```bash
 # 1. Ensure 0081_sponsored_ad.py from #8 is present (dep 0080).
-# 2. Edit app/migrations/0082_native_refresh_token.py:
-#      dependencies = [
-#          ("app", "0081_sponsored_ad"),   # was 0080_pushcampaign_timeline_post
-#          migrations.swappable_dependency(settings.AUTH_USER_MODEL),
-#      ]
+# 2. 0082_native_refresh_token.py dependencies must include:
+#      ("app", "0081_sponsored_ad"),
+#      migrations.swappable_dependency(settings.AUTH_USER_MODEL),
 # 3. Disposable only:
 rm -f /tmp/wase-jwt-rebase.sqlite3
 WASE_TEST_SQLITE=/tmp/wase-jwt-rebase.sqlite3 python3 manage.py migrate --noinput
-python3 scripts/verify_migration_dag.py   # update asserts if checking post-rebase graph
+python3 scripts/verify_migration_dag.py
 ```
 
 Rules:
@@ -181,7 +180,20 @@ Sponsor ads (#8) and OfficialClass (#4) are orthogonal to CSRF; ensure their wri
 
 ## Disposable verification results (this workstream)
 
-### Phase 6 (`cursor/rn-phase6-mig-e87e` on #40 `db15159`)
+### Tip refresh (`37fd9cf` / docs-audit branch)
+
+```text
+python3 scripts/verify_migration_dag.py → DAG_OK_PHASE6_LINEAR_0085
+python3 scripts/verify_migration_upgrade.py
+  → FRESH_OK, UPGRADE_OK
+  → WARN_MAKE_MIGRATIONS_DRIFT (SponsoredAd/OfficialClass CreateModel without ORM)
+  → OVERALL_OK_MIGRATE_WITH_MODEL_DRIFT
+```
+
+SQLite covers DAG + fresh + 0080→0085 + drift detection. PostgreSQL staging
+snapshot still required before any shared land (see `docs/MIG_CANDIDATE_README.md`).
+
+### Phase 6 (`cursor/rn-phase6-mig-e87e` on #40 `db15159`) — historical proof
 
 ```text
 python3 scripts/verify_migration_dag.py → DAG_OK_PHASE6_LINEAR_0085
@@ -200,7 +212,7 @@ WASE_TEST_SQLITE=/tmp/wase-p6-upgrade.sqlite3 python3 manage.py migrate --noinpu
 → OK applies 0081–0085
 ```
 
-### Prior: Tip (`cursor/rn-ws-c-mainready-e87e` / Phase4 `e13f647`)
+### Prior: Tip (`cursor/rn-ws-c-mainready-e87e` / Phase4 `e13f647`) — historical
 
 ```text
 WASE_TEST_SQLITE=/tmp/wase-p5-mig.sqlite3  (also DATABASE_PATH)
@@ -244,4 +256,6 @@ See `docs/MIG_CANDIDATE_README.md`.
 - `docs/MIG_CANDIDATE_README.md` — Phase 6 verify commands
 - `docs/MIGRATION_MERGE_PLAN.md` — shorter merge checklist
 - `docs/PR_INVENTORY.md` — open PR table
+- `docs/COURSES_TIMETABLE_GAP.md` — Cap vs RN timetable/courses gaps (docs-only)
 - `scripts/verify_migration_dag.py` — Phase 6 linear leaf 0085 asserts
+- `scripts/verify_migration_upgrade.py` — fresh + 0080→0085 + makemigrations drift

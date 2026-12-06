@@ -33,22 +33,25 @@ def main() -> int:
     env["PYTHONPATH"] = str(root)
     env.setdefault("WASE_NATIVE_JWT_AUTH_ENABLED", "0")
     env.setdefault("DJANGO_DEBUG", "1")
+    # Prefer disposable sqlite; never inherit a stale local/dev DATABASE_PATH.
+    for k in ("DATABASE_URL", "DATABASE_PATH", "PROD_DATABASE_URL"):
+        env.pop(k, None)
 
     with tempfile.TemporaryDirectory(prefix="wase-mig-") as tmp:
         db = Path(tmp) / "check.sqlite3"
         env["WASE_TEST_SQLITE"] = str(db)
         setup = f"""
 import os, django
+os.environ['WASE_TEST_SQLITE'] = r'{db}'
+os.environ.pop('DATABASE_PATH', None)
+os.environ.pop('DATABASE_URL', None)
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'wasewase.settings')
 django.setup()
 from django.conf import settings
 from django.db import connection
 from django.core.management import call_command
 from django.db.migrations.loader import MigrationLoader
-settings.DATABASES['default'] = {{
-    'ENGINE': 'django.db.backends.sqlite3',
-    'NAME': r'{db}',
-}}
+assert str(settings.DATABASES['default']['NAME']) == r'{db}', settings.DATABASES['default']['NAME']
 connection.close()
 call_command('migrate', verbosity=0, interactive=False)
 loader = MigrationLoader(connection, ignore_no_migrations=False)
