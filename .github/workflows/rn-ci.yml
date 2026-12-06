@@ -58,8 +58,10 @@ jobs:
         run: pip install -r requirements.txt
       - name: Django system check
         run: python manage.py check
-      - name: Migration DAG (JWT decoupled tip)
+      - name: Migration DAG (linear 0080→0086)
         run: python scripts/verify_migration_dag.py
+      - name: Migration upgrade + makemigrations --check
+        run: python scripts/verify_migration_upgrade.py
       - name: Migrate disposable SQLite
         run: python manage.py migrate --noinput
       - name: Native JWT / Bearer / DM auth tests
@@ -71,4 +73,12 @@ jobs:
           app.test_native_bearer_push_token
           app.test_native_dm_notifications_auth
           app.test_native_phase15
+          --verbosity=1
+      - name: Sponsor / OfficialClass / session regression sample
+        run: >
+          python manage.py test
+          app.test_sponsor_ads
+          app.test_official_course_master
+          app.test_official_course_student_api
+          app.test_browse_mode_privacy
           --verbosity=1

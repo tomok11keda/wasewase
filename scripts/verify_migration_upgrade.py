@@ -5,8 +5,8 @@ Never points at production / Render / shared DBs.
 Does not rewrite migration files.
 
 Checks:
-  1) Fresh empty DB → migrate to tip leaf 0085
-  2) Main-like DB (through 0080) → upgrade apply 0081–0085
+  1) Fresh empty DB → migrate to tip leaf 0086
+  2) Main-like DB (through 0080) → upgrade apply 0081–0086
   3) makemigrations --check --dry-run (model ↔ migration drift)
 
 Exit 0 only if (1) and (2) succeed. Drift check is reported separately:
@@ -14,7 +14,8 @@ Exit 0 only if (1) and (2) succeed. Drift check is reported separately:
   - exit 2 if migrate paths fail
   - exit 0 with MAKE_MIGRATIONS_OK if no drift
 
-PostgreSQL-specific validation is out of scope for this script (see stdout notes).
+PostgreSQL-specific validation lives in scripts/verify_migration_postgres.py
+(+ .github/workflows/migration-postgres.yml).
 """
 
 from __future__ import annotations
@@ -75,7 +76,7 @@ def main() -> int:
     migrate_ok = True
     drift = False
 
-    print("=== 1) Fresh DB → 0085 ===")
+    print("=== 1) Fresh DB → 0086 ===")
     with tempfile.TemporaryDirectory(prefix="wase-mig-fresh-") as tmp:
         db = Path(tmp) / "fresh.sqlite3"
         env["WASE_TEST_SQLITE"] = str(db)
@@ -92,12 +93,13 @@ applied = sorted(
 )
 print('APPLIED_008x', applied)
 assert '0085_official_class_search_indexes' in applied
+assert '0086_alter_user_options' in applied
 assert '0081_sponsored_ad' in applied
 assert '0082_native_refresh_token' in applied
 loader = MigrationLoader(connection, ignore_no_migrations=False)
 leaves = [n for n in loader.graph.leaf_nodes() if n[0]=='app']
 print('APP_LEAVES', leaves)
-assert leaves == [('app', '0085_official_class_search_indexes')]
+assert leaves == [('app', '0086_alter_user_options')]
 print('FRESH_OK')
 """
         )
@@ -109,7 +111,7 @@ print('FRESH_OK')
             print("FRESH_FAIL")
             migrate_ok = False
 
-    print("=== 2) Upgrade 0080 → 0085 ===")
+    print("=== 2) Upgrade 0080 → 0086 ===")
     with tempfile.TemporaryDirectory(prefix="wase-mig-up-") as tmp:
         db = Path(tmp) / "upgrade.sqlite3"
         env["WASE_TEST_SQLITE"] = str(db)
@@ -141,6 +143,7 @@ assert '0082_native_refresh_token' in applied_b
 assert '0083_official_course_master' in applied_b
 assert '0084_official_class_import_history' in applied_b
 assert '0085_official_class_search_indexes' in applied_b
+assert '0086_alter_user_options' in applied_b
 print('UPGRADE_OK')
 """
         )
@@ -190,11 +193,9 @@ print('MAKE_MIGRATIONS_PREP_OK')
                 drift = True
                 print("WARN_MAKE_MIGRATIONS_DRIFT")
                 print(
-                    "NOTE: Tip carries CreateModel for SponsoredAd/OfficialClass "
-                    "without matching ORM classes in app/models.py "
-                    "(JWT NativeRefreshToken model exists). "
-                    "Do NOT rewrite existing migration files to 'fix' this; "
-                    "land product models via ordered #8/#4 PRs."
+                    "NOTE: Unexpected model↔migration drift after 0086. "
+                    "Do NOT rewrite 0080–0085; prefer ORM Index name= pins or "
+                    "a new additive migration. See docs/INTEGRATION_CANDIDATE_STATUS.md."
                 )
             else:
                 print("MAKE_MIGRATIONS_OK")
@@ -202,14 +203,13 @@ print('MAKE_MIGRATIONS_PREP_OK')
     print("=== Scope notes (SQLite vs PostgreSQL) ===")
     print(
         "SQLITE_COVERED: linear DAG load, CreateModel/AddIndex/FK apply, "
-        "fresh migrate, 0080→0085 upgrade, makemigrations drift detection."
+        "fresh migrate, 0080→0086 upgrade, makemigrations drift detection."
     )
     print(
-        "POSTGRES_STILL_NEEDED: concurrent index build behavior, production "
-        "collations/encoding, ImageField/storage backends against real MEDIA, "
-        "lock/timeout under load, any future Gin/Trigram/RunSQL ops (0081–0085 "
-        "currently use portable models.Index only), and staging migrate dry-run "
-        "on a snapshot — not attempted here (no prod/Render connection)."
+        "POSTGRES_CI: scripts/verify_migration_postgres.py via "
+        ".github/workflows/migration-postgres.yml (disposable service DB). "
+        "Still needed before prod: staging snapshot dry-run under load, "
+        "ImageField/storage against real MEDIA, collation/encoding checks."
     )
     print(
         "NOTE_ENV: scripts clear DATABASE_PATH/DATABASE_URL so a stale "
