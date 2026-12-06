@@ -1,13 +1,16 @@
 /**
- * Timetable API — `/api/timetable/slots/`, `/api/timetable/slot/`, visibility.
+ * Timetable API — `/api/timetable/slots/`, `/api/timetable/user/<pk>/`,
+ * `/api/timetable/slot/`, visibility.
  */
 
-import { apiRequest } from '@/src/api/client';
+import { apiRequest, ApiClientError } from '@/src/api/client';
 import { apiConfig } from '@/src/api/config';
 import {
+  mockFetchUserTimetableSlots,
   mockSaveTimetableSlot,
   mockSetTimetableVisibility,
   mockTimetableSlots,
+  type PublicTimetableSlotsResponse,
   type TimetableSlotEntry,
   type TimetableSlotSaveResult,
   type TimetableSlotsResponse,
@@ -18,6 +21,7 @@ function useMock(): boolean {
 }
 
 export type {
+  PublicTimetableSlotsResponse,
   TimetableSlotEntry,
   TimetableSlotSaveResult,
   TimetableSlotsResponse,
@@ -55,6 +59,36 @@ export async function fetchTimetableSlots(options?: {
     path: '/api/timetable/slots/',
     signal: options?.signal,
   });
+}
+
+/** Other-user (or self) public timetable. Privacy failures surface as code `private`. */
+export async function fetchUserTimetableSlots(
+  userPk: number,
+  options?: { signal?: AbortSignal }
+): Promise<PublicTimetableSlotsResponse> {
+  if (useMock()) {
+    return mockFetchUserTimetableSlots(userPk);
+  }
+  try {
+    const data = await apiRequest<PublicTimetableSlotsResponse>({
+      method: 'GET',
+      path: `/api/timetable/user/${userPk}/`,
+      signal: options?.signal,
+    });
+    if (!data.ok) {
+      throw new ApiClientError({
+        status: 404,
+        code: 'private',
+        message: 'private',
+      });
+    }
+    return data;
+  } catch (err) {
+    if (err instanceof ApiClientError && err.code === 'private') {
+      throw err;
+    }
+    throw err;
+  }
 }
 
 export async function saveTimetableSlot(input: {

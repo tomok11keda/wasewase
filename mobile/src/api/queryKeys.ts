@@ -26,6 +26,9 @@ export const queryKeys = {
     ['flea-trade-inbox', userId] as const,
   timetableSlots: (userId: number | null) =>
     ['timetable-slots', userId] as const,
+  /** Other-user (or self via public endpoint) timetable slots. */
+  timetableUserSlots: (ownerId: number, viewerId: number | null) =>
+    ['timetable-user-slots', ownerId, viewerId] as const,
   coursesDiscover: (userId: number | null) =>
     ['courses-discover', userId] as const,
   coursesSearch: (userId: number | null, q: string) =>

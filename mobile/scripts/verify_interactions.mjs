@@ -17,6 +17,8 @@ test('interaction contracts and query keys exist', () => {
   assert.match(contracts, /TimelineComment/);
   assert.match(contracts, /ProfilePayload/);
   assert.match(contracts, /LikeToggleResult/);
+  assert.match(contracts, /can_view_timetable/);
+  assert.match(contracts, /is_timetable_public/);
 });
 
 test('post detail and profile screens wired', () => {
@@ -28,9 +30,11 @@ test('post detail and profile screens wired', () => {
   assert.match(post, /onMutate/);
   const profile = read('app/users/[id].tsx');
   assert.match(profile, /fetchProfile/);
+  assert.match(profile, /can_view_timetable|時間割/);
   const layout = read('app/_layout.tsx');
   assert.match(layout, /posts\/\[id\]/);
   assert.match(layout, /users\/\[id\]/);
+  assert.match(layout, /timetable\/user\/\[userPk\]/);
 });
 
 test('home feed navigates and likes optimistically', () => {

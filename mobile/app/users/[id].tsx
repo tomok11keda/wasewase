@@ -13,8 +13,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { FeedPostCard } from '@/components/FeedPostCard';
+import { TimetableReadOnlyGrid } from '@/components/TimetableReadOnlyGrid';
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import type { ProfilePayload, TimelinePost } from '@/src/api/contracts';
+import { ApiClientError } from '@/src/api/client';
 import { startDm } from '@/src/api/dm';
 import {
   fetchProfile,
@@ -23,8 +25,21 @@ import {
   toggleFollow,
 } from '@/src/api/profile';
 import { queryKeys } from '@/src/api/queryKeys';
+import { fetchUserTimetableSlots } from '@/src/api/timetable';
 import { timelinePostKey } from '@/src/api/timeline';
 import { useAuth } from '@/src/auth/AuthProvider';
+
+type ProfileTab = 'posts' | 'timetable';
+
+function isPrivateTimetableError(err: unknown): boolean {
+  if (err instanceof ApiClientError) {
+    return err.code === 'private' || err.message === 'private';
+  }
+  if (err instanceof Error) {
+    return err.message === 'private' || (err as { code?: string }).code === 'private';
+  }
+  return false;
+}
 
 export default function ProfileScreen() {
   const rawId = useLocalSearchParams<{ id: string }>().id;
@@ -34,6 +49,7 @@ export default function ProfileScreen() {
   const queryClient = useQueryClient();
   const [dmBusy, setDmBusy] = useState(false);
   const [dmError, setDmError] = useState<string | null>(null);
+  const [tab, setTab] = useState<ProfileTab>('posts');
 
   const profileQuery = useQuery({
     queryKey: queryKeys.profile(profileId, userId),
@@ -49,13 +65,35 @@ export default function ProfileScreen() {
       Number.isFinite(profileId) &&
       profileId > 0 &&
       status !== 'bootstrapping' &&
-      Boolean(profileQuery.data?.can_view_content),
+      Boolean(profileQuery.data?.can_view_content) &&
+      tab === 'posts',
     queryFn: ({ signal }) => fetchProfilePosts(profileId, { signal }),
     staleTime: 30_000,
   });
 
   const profile = profileQuery.data;
   const posts = postsQuery.data ?? [];
+  const canViewTimetable = Boolean(profile?.can_view_timetable);
+  const showOtherTimetable =
+    tab === 'timetable' &&
+    Boolean(profile) &&
+    !profile?.is_own &&
+    canViewTimetable &&
+    status === 'authenticated';
+
+  const timetableQuery = useQuery({
+    queryKey: queryKeys.timetableUserSlots(profileId, userId),
+    enabled:
+      Number.isFinite(profileId) &&
+      profileId > 0 &&
+      showOtherTimetable,
+    queryFn: ({ signal }) => fetchUserTimetableSlots(profileId, { signal }),
+    staleTime: 15_000,
+    retry: (count, err) => {
+      if (isPrivateTimetableError(err)) return false;
+      return count < 2;
+    },
+  });
 
   const blockMutation = useMutation({
     mutationFn: () => toggleBlock(profileId),
@@ -289,7 +327,97 @@ export default function ProfileScreen() {
       {profile.is_private && !profile.can_view_content ? (
         <Text style={styles.lock}>非公開アカウントです</Text>
       ) : (
-        <Text style={styles.section}>投稿</Text>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          <Pressable
+            style={[styles.tab, tab === 'posts' && styles.tabActive]}
+            onPress={() => setTab('posts')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'posts' }}
+          >
+            <Text
+              style={[styles.tabText, tab === 'posts' && styles.tabTextActive]}
+            >
+              投稿
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.tab, tab === 'timetable' && styles.tabActive]}
+            onPress={() => setTab('timetable')}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === 'timetable' }}
+          >
+            <Text
+              style={[
+                styles.tabText,
+                tab === 'timetable' && styles.tabTextActive,
+              ]}
+            >
+              時間割
+            </Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  ) : null;
+
+  const timetablePanel = profile ? (
+    <View style={styles.timetablePanel}>
+      {profile.is_own ? (
+        <View style={styles.timetableOwn}>
+          <Text style={styles.emptyTitle}>自分の時間割</Text>
+          <Text style={styles.empty}>
+            編集・公開設定は下部タブの「時間割」で行います。他ユーザーの閲覧専用画面とは区別されています。
+          </Text>
+          <Pressable
+            style={styles.retry}
+            onPress={() => router.push('/(tabs)/timetable')}
+          >
+            <Text style={styles.retryText}>自分の時間割を開く</Text>
+          </Pressable>
+        </View>
+      ) : status !== 'authenticated' ? (
+        <Text style={styles.empty}>
+          他の人の時間割はログイン後に表示されます。
+        </Text>
+      ) : !profile.can_view_timetable ? (
+        <Text style={styles.empty}>このユーザーの時間割は非公開です。</Text>
+      ) : timetableQuery.isPending && !timetableQuery.data ? (
+        <View style={styles.footer}>
+          <ActivityIndicator color={brand.wine} />
+        </View>
+      ) : timetableQuery.isError &&
+        isPrivateTimetableError(timetableQuery.error) ? (
+        <Text style={styles.empty}>このユーザーの時間割は非公開です。</Text>
+      ) : timetableQuery.isError && !timetableQuery.data ? (
+        <View style={styles.footer}>
+          <Text style={styles.error}>時間割を読み込めませんでした</Text>
+          <Pressable
+            style={styles.retry}
+            onPress={() => void timetableQuery.refetch()}
+          >
+            <Text style={styles.retryText}>再試行</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <View style={styles.timetableEmbed}>
+          <View style={styles.timetableMeta}>
+            <Text style={styles.section}>
+              {timetableQuery.data?.owner.display_name ||
+                profile.user.display_name}
+              の時間割
+            </Text>
+            <View style={styles.publicBadge}>
+              <Text style={styles.publicBadgeText}>公開中 · 閲覧のみ</Text>
+            </View>
+          </View>
+          <TimetableReadOnlyGrid slots={timetableQuery.data?.slots ?? {}} />
+          <Pressable
+            style={styles.openFull}
+            onPress={() => router.push(`/timetable/user/${profileId}`)}
+          >
+            <Text style={styles.openFullText}>全画面で見る</Text>
+          </Pressable>
+        </View>
       )}
     </View>
   ) : null;
@@ -313,6 +441,18 @@ export default function ProfileScreen() {
       ) : profile ? (
         profile.is_private && !profile.can_view_content ? (
           <View style={styles.body}>{header}</View>
+        ) : tab === 'timetable' ? (
+          <FlashList
+            data={[]}
+            renderItem={() => null}
+            ListHeaderComponent={
+              <View>
+                {header}
+                {timetablePanel}
+              </View>
+            }
+            contentContainerStyle={styles.list}
+          />
         ) : (
           <FlashList
             data={posts}
@@ -430,18 +570,73 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.5 },
   lock: { ...typography.body, color: brand.muted, textAlign: 'center' },
+  tabs: {
+    flexDirection: 'row',
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: brand.border,
+    gap: spacing.md,
+  },
+  tab: {
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabActive: { borderBottomColor: brand.wine },
+  tabText: { ...typography.meta, color: brand.muted, fontWeight: '700' },
+  tabTextActive: { color: brand.wine },
   section: {
     ...typography.meta,
     color: brand.muted,
     fontWeight: '700',
+  },
+  timetablePanel: { paddingBottom: spacing.lg },
+  timetableOwn: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.xl,
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  timetableEmbed: { gap: spacing.sm },
+  timetableMeta: {
+    paddingHorizontal: spacing.lg,
+    gap: spacing.xs,
+  },
+  publicBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: brand.wineSoft,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: radii.sm,
+  },
+  publicBadgeText: {
+    ...typography.meta,
+    color: brand.wine,
+    fontWeight: '700',
+  },
+  openFull: {
+    alignSelf: 'center',
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  openFullText: { ...typography.meta, color: brand.wine, fontWeight: '700' },
+  emptyTitle: {
+    ...typography.section,
+    color: brand.ink,
+    textAlign: 'center',
   },
   empty: {
     ...typography.meta,
     color: brand.muted,
     textAlign: 'center',
     paddingVertical: spacing.xl,
+    paddingHorizontal: spacing.lg,
   },
-  footer: { paddingVertical: spacing.xl, alignItems: 'center' },
+  footer: {
+    paddingVertical: spacing.xl,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   error: { ...typography.section, color: brand.danger, textAlign: 'center' },
   retry: {
     backgroundColor: brand.wine,

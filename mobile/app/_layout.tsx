@@ -71,6 +71,10 @@ function RootLayoutNav() {
             options={{ title: 'プロフィール', presentation: 'card' }}
           />
           <Stack.Screen
+            name="timetable/user/[userPk]"
+            options={{ title: '時間割', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="compose"
             options={{ title: '投稿する', presentation: 'modal' }}
           />
