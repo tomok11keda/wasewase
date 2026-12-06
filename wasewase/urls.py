@@ -17,10 +17,12 @@ from app import calendar_course_exception_api_views
 from app import course_api_views
 from app import course_attendance_api_views
 from app import course_chat_api_views
+from app import official_course_api_views
 from app import chat_moderation_api_views
 from app import notification_api_views
 from app import account_identity_api_views
 from app import auth_api_views
+from app import native_auth_api_views
 from app import follow_api_views
 from app import onboarding_api_views
 from app import organization_api_views
@@ -652,6 +654,16 @@ urlpatterns = [
         name="api_v1_courses_search",
     ),
     path(
+        "api/v1/courses/official/",
+        official_course_api_views.api_v1_courses_official_search,
+        name="api_v1_courses_official_search",
+    ),
+    path(
+        "api/v1/courses/official/<int:official_pk>/enroll/",
+        official_course_api_views.api_v1_courses_official_enroll,
+        name="api_v1_courses_official_enroll",
+    ),
+    path(
         "api/v1/courses/duplicates/",
         course_api_views.api_v1_courses_duplicates,
         name="api_v1_courses_duplicates",
@@ -900,6 +912,67 @@ urlpatterns = [
         "api/v1/auth/password-reset/set/",
         auth_api_views.api_v1_auth_password_reset_set,
         name="api_v1_auth_password_reset_set",
+    ),
+    # Native Expo JWT auth (feature-flagged; does not alter SPA session routes).
+    path(
+        "api/v1/native/auth/login/",
+        native_auth_api_views.api_v1_native_auth_login,
+        name="api_v1_native_auth_login",
+    ),
+    path(
+        "api/v1/native/auth/refresh/",
+        native_auth_api_views.api_v1_native_auth_refresh,
+        name="api_v1_native_auth_refresh",
+    ),
+    path(
+        "api/v1/native/auth/logout/",
+        native_auth_api_views.api_v1_native_auth_logout,
+        name="api_v1_native_auth_logout",
+    ),
+    path(
+        "api/v1/native/auth/me/",
+        native_auth_api_views.api_v1_native_auth_me,
+        name="api_v1_native_auth_me",
+    ),
+    path(
+        "api/v1/native/auth/signup/",
+        native_auth_api_views.api_v1_native_auth_signup,
+        name="api_v1_native_auth_signup",
+    ),
+    path(
+        "api/v1/native/auth/verify/",
+        native_auth_api_views.api_v1_native_auth_verify,
+        name="api_v1_native_auth_verify",
+    ),
+    path(
+        "api/v1/native/auth/verify/resend/",
+        native_auth_api_views.api_v1_native_auth_verify_resend,
+        name="api_v1_native_auth_verify_resend",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/",
+        native_auth_api_views.api_v1_native_auth_password_reset,
+        name="api_v1_native_auth_password_reset",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/verify/",
+        native_auth_api_views.api_v1_native_auth_password_reset_verify,
+        name="api_v1_native_auth_password_reset_verify",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/resend/",
+        native_auth_api_views.api_v1_native_auth_password_reset_resend,
+        name="api_v1_native_auth_password_reset_resend",
+    ),
+    path(
+        "api/v1/native/auth/password-reset/set/",
+        native_auth_api_views.api_v1_native_auth_password_reset_set,
+        name="api_v1_native_auth_password_reset_set",
+    ),
+    path(
+        "api/v1/native/auth/switch-profile/",
+        native_auth_api_views.api_v1_native_auth_switch_profile,
+        name="api_v1_native_auth_switch_profile",
     ),
     path("app/", spa_views.spa_app, name="spa_app"),
     path("app/<path:rest>", spa_views.spa_app, name="spa_app_path"),
