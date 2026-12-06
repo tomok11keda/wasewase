@@ -1,0 +1,84 @@
+# WaseWase RN tip CI — no production secrets/DB.
+name: RN CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "cursor/rn-*"
+      - "cursor/phase*"
+      - "cursor/native-*"
+      - "cursor/iphone-*"
+  pull_request:
+    branches:
+      - "cursor/rn-*"
+      - "cursor/phase*"
+      - "main"
+
+concurrency:
+  group: rn-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    name: Mobile test + typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+  django-native:
+    name: Django native auth + DAG
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: "ci-only-not-for-production-secret-key-32"
+      WASE_NATIVE_JWT_AUTH_ENABLED: "1"
+      WASE_JWT_SIGNING_KEY: "ci-native-jwt-signing-key-not-for-prod-32b"
+      BROWSE_MODE_GATE_ENABLED: "0"
+      DATABASE_PATH: ${{ github.workspace }}/ci-django.sqlite3
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+      - name: Django system check
+        run: python manage.py check
+      - name: Migration DAG (linear 0080→0086)
+        run: python scripts/verify_migration_dag.py
+      - name: Migration upgrade + makemigrations --check
+        run: python scripts/verify_migration_upgrade.py
+      - name: Migrate disposable SQLite
+        run: python manage.py migrate --noinput
+      - name: Native JWT / Bearer / DM auth tests
+        run: >
+          python manage.py test
+          app.test_native_jwt_auth
+          app.test_native_bearer_security_matrix
+          app.test_native_bearer_timetable
+          app.test_native_bearer_push_token
+          app.test_native_dm_notifications_auth
+          app.test_native_phase15
+          --verbosity=1
+      - name: Sponsor / OfficialClass / session regression sample
+        run: >
+          python manage.py test
+          app.test_sponsor_ads
+          app.test_official_course_master
+          app.test_official_course_student_api
+          app.test_browse_mode_privacy
+          --verbosity=1

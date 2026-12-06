@@ -1,0 +1,108 @@
+/**
+ * Development-only overlay. Never shows in production channel builds.
+ * Does not invent FPS/timings — only counters available in JS.
+ */
+
+import Constants from 'expo-constants';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { brand, spacing, typography } from '@/constants/theme';
+import { apiConfig } from '@/src/api/config';
+
+type Props = {
+  requestCount?: number;
+  postCount?: number;
+  authStatus?: string;
+};
+
+function isDevOverlayEnabled(): boolean {
+  const extra = Constants.expoConfig?.extra as
+    | { isDevChannel?: boolean; channel?: string }
+    | undefined;
+  if (extra?.isDevChannel === false) return false;
+  if (process.env.EXPO_PUBLIC_CHANNEL === 'production') return false;
+  if (process.env.EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS === '0') return false;
+  return (
+    __DEV__ ||
+    process.env.EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS === '1' ||
+    extra?.isDevChannel === true
+  );
+}
+
+export function DevDiagnostics({
+  requestCount = 0,
+  postCount = 0,
+  authStatus = 'n/a',
+}: Props) {
+  const [open, setOpen] = useState(false);
+  const [mountedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(Date.now());
+
+  useEffect(() => {
+    if (!open) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [open]);
+
+  if (!isDevOverlayEnabled()) return null;
+
+  const uptimeSec = Math.max(0, Math.floor((now - mountedAt) / 1000));
+
+  return (
+    <View pointerEvents="box-none" style={styles.wrap}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        style={styles.tab}
+        accessibilityLabel="開発診断"
+      >
+        <Text style={styles.tabText}>{open ? '診断×' : '診断'}</Text>
+      </Pressable>
+      {open ? (
+        <View style={styles.panel}>
+          <Text style={styles.line}>bundle: com.wasewase.app.rn</Text>
+          <Text style={styles.line}>api: {apiConfig.apiBaseUrl}</Text>
+          <Text style={styles.line}>
+            live={String(apiConfig.allowLiveNetwork)} mock=
+            {String(apiConfig.useNativeAuthMock)}
+          </Text>
+          <Text style={styles.line}>auth: {authStatus}</Text>
+          <Text style={styles.line}>
+            feed posts={postCount} netReq={requestCount}
+          </Text>
+          <Text style={styles.line}>overlay uptime={uptimeSec}s</Text>
+          <Text style={styles.note}>
+            ※ FPS/初回描画msは実機 Instruments で計測（ここでは未計測）
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {
+    position: 'absolute',
+    right: spacing.sm,
+    bottom: 96,
+    zIndex: 50,
+    alignItems: 'flex-end',
+  },
+  tab: {
+    backgroundColor: brand.wine,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: 8,
+  },
+  tabText: { ...typography.meta, color: '#fff', fontWeight: '700' },
+  panel: {
+    marginTop: spacing.xs,
+    backgroundColor: 'rgba(15,20,25,0.92)',
+    padding: spacing.md,
+    borderRadius: 10,
+    maxWidth: 280,
+    gap: 4,
+  },
+  line: { ...typography.meta, color: '#F5F7F8' },
+  note: { ...typography.meta, color: '#E8A0AA', marginTop: spacing.xs },
+});
