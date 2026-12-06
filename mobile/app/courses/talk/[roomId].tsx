@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -16,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import {
+  deleteCourseTalkMessage,
   fetchCourseTalkMessages,
   openCourseTalk,
   sendCourseTalkMessage,
@@ -26,6 +28,15 @@ import type {
   CourseTalkMessage,
   CourseTalkRoom,
 } from '@/src/mocks/studentLife';
+
+function isTombstone(m: CourseTalkMessage): boolean {
+  return Boolean(m.is_deleted || m.is_removed);
+}
+
+function tombstoneLabel(m: CourseTalkMessage): string {
+  if (m.is_removed) return 'このメッセージは運営により削除されました';
+  return 'このメッセージは削除されました';
+}
 
 type TalkCache = {
   room: CourseTalkRoom;
@@ -220,6 +231,52 @@ export default function CourseTalkScreen() {
     },
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: (messageId: number) =>
+      deleteCourseTalkMessage(roomId, messageId),
+    onSuccess: (result) => {
+      queryClient.setQueryData<TalkCache>(
+        queryKeys.courseTalk(roomId, userId),
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            messages: old.messages.map((m) =>
+              m.id === result.message.id ? result.message : m
+            ),
+          };
+        }
+      );
+      setLocalExtras((prev) =>
+        prev.map((m) =>
+          m.id === result.message.id ? { ...result.message } : m
+        )
+      );
+    },
+    onError: (err) => {
+      Alert.alert(
+        '削除に失敗しました',
+        err instanceof Error ? err.message : 'もう一度お試しください'
+      );
+    },
+  });
+
+  const confirmDelete = useCallback(
+    (message: CourseTalkMessage) => {
+      if (!message.is_mine || isTombstone(message) || message._pending) return;
+      if (message.id <= 0) return;
+      Alert.alert('メッセージを削除', 'このメッセージを削除しますか？', [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '削除',
+          style: 'destructive',
+          onPress: () => deleteMutation.mutate(message.id),
+        },
+      ]);
+    },
+    [deleteMutation]
+  );
+
   const enqueueSend = useCallback(
     (body: string, reuseTempKey?: string) => {
       const trimmed = body.trim();
@@ -255,6 +312,9 @@ export default function CourseTalkScreen() {
   const renderItem = useCallback(
     ({ item }: { item: CourseTalkMessage }) => {
       const mine = item.is_mine;
+      const tombstone = isTombstone(item);
+      const canDelete =
+        mine && !tombstone && !item._pending && !item._failed && item.id > 0;
       return (
         <View
           style={[styles.bubbleRow, mine ? styles.mineRow : styles.theirsRow]}
@@ -269,23 +329,45 @@ export default function CourseTalkScreen() {
             <View style={styles.tinyAvatarSpacer} />
           )}
           <View style={styles.bubbleCol}>
-            {!mine ? (
+            {!mine && !tombstone ? (
               <Text style={styles.senderMeta}>
                 {item.sender_name}
                 {item.enrollment_label ? ` · ${item.enrollment_label}` : ''}
               </Text>
             ) : null}
-            <View
-              style={[
-                styles.bubble,
-                mine ? styles.mineBubble : styles.theirsBubble,
-                item._failed && styles.failedBubble,
-              ]}
+            <Pressable
+              onLongPress={canDelete ? () => confirmDelete(item) : undefined}
+              delayLongPress={350}
+              disabled={!canDelete}
+              accessibilityRole={canDelete ? 'button' : undefined}
+              accessibilityHint={
+                canDelete ? '長押しでメッセージを削除' : undefined
+              }
             >
-              <Text style={[styles.bubbleText, mine && styles.mineText]}>
-                {item.body}
-              </Text>
-            </View>
+              <View
+                style={[
+                  styles.bubble,
+                  mine ? styles.mineBubble : styles.theirsBubble,
+                  tombstone && styles.tombstoneBubble,
+                  item._failed && styles.failedBubble,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.bubbleText,
+                    mine && !tombstone && styles.mineText,
+                    tombstone && styles.tombstoneText,
+                  ]}
+                >
+                  {tombstone ? tombstoneLabel(item) : item.body}
+                </Text>
+              </View>
+            </Pressable>
+            {canDelete ? (
+              <Pressable onPress={() => confirmDelete(item)} hitSlop={8}>
+                <Text style={styles.deleteMeta}>削除</Text>
+              </Pressable>
+            ) : null}
             {item._pending ? (
               <Text style={styles.statusMeta}>送信中…</Text>
             ) : null}
@@ -301,7 +383,7 @@ export default function CourseTalkScreen() {
         </View>
       );
     },
-    [enqueueSend]
+    [confirmDelete, enqueueSend]
   );
 
   if (!Number.isFinite(roomId) || roomId <= 0) {
@@ -454,9 +536,21 @@ const styles = StyleSheet.create({
     borderColor: brand.border,
   },
   failedBubble: { opacity: 0.7 },
+  tombstoneBubble: {
+    backgroundColor: brand.canvas,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.border,
+  },
   bubbleText: { ...typography.body, color: brand.ink },
   mineText: { color: '#fff' },
+  tombstoneText: { color: brand.muted, fontStyle: 'italic' },
   statusMeta: { ...typography.meta, color: brand.muted, alignSelf: 'flex-end' },
+  deleteMeta: {
+    ...typography.meta,
+    color: brand.danger,
+    alignSelf: 'flex-end',
+    fontWeight: '600',
+  },
   retryMeta: {
     ...typography.meta,
     color: brand.danger,

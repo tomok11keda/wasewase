@@ -93,6 +93,19 @@ export type TimetableSlotsResponse = {
   is_timetable_public: boolean;
 };
 
+export type PublicTimetableSlotsResponse = {
+  ok: boolean;
+  owner: {
+    id: number;
+    display_name: string;
+    is_operator_verified?: boolean | null;
+  };
+  is_own: boolean;
+  is_timetable_public: boolean;
+  read_only: boolean;
+  slots: Record<string, TimetableSlotEntry>;
+};
+
 export type TimetableSlotSaveResult = {
   ok: boolean;
   deleted: boolean;
@@ -242,6 +255,11 @@ export type CourseTalkMessagesPage = {
 };
 
 export type CourseTalkSendResult = {
+  ok: boolean;
+  message: CourseTalkMessage;
+};
+
+export type CourseTalkDeleteResult = {
   ok: boolean;
   message: CourseTalkMessage;
 };
@@ -971,6 +989,43 @@ export async function mockTimetableSlots(): Promise<TimetableSlotsResponse> {
   };
 }
 
+/** Mock public timetable. userPk 99 → private (mirrors Django 404 + error=private). */
+export async function mockFetchUserTimetableSlots(
+  userPk: number
+): Promise<PublicTimetableSlotsResponse> {
+  await delay(60);
+  if (userPk === 99) {
+    throw Object.assign(new Error('private'), {
+      status: 404,
+      code: 'private',
+      name: 'ApiClientError',
+    });
+  }
+  const isOwn = userPk === 1;
+  const display =
+    userPk === 1 ? 'デモ太郎' : `ユーザー${userPk}`;
+  const slots: Record<string, TimetableSlotEntry> = {};
+  for (const [key, entry] of Object.entries(mockSlots)) {
+    slots[key] = {
+      ...entry,
+      // Other viewers never receive memo (Django include_memo=is_own).
+      memo: isOwn ? entry.memo : '',
+    };
+  }
+  return {
+    ok: true,
+    owner: {
+      id: userPk,
+      display_name: display,
+      is_operator_verified: false,
+    },
+    is_own: isOwn,
+    is_timetable_public: isOwn ? mockTimetablePublic : true,
+    read_only: true,
+    slots,
+  };
+}
+
 export async function mockSaveTimetableSlot(input: {
   slot_key: string;
   name: string;
@@ -1355,6 +1410,39 @@ export async function mockSendCourseTalkMessage(
   store.messages.push(message);
   store.room.latest_id = message.id;
   return { ok: true, message };
+}
+
+export async function mockDeleteCourseTalkMessage(
+  roomId: number,
+  messageId: number
+): Promise<CourseTalkDeleteResult> {
+  await delay(60);
+  const store = talkStores.get(roomId);
+  if (!store || !store.member) {
+    throw Object.assign(new Error('forbidden'), {
+      status: 403,
+      code: 'forbidden',
+    });
+  }
+  const msg = store.messages.find((m) => m.id === messageId);
+  if (!msg) {
+    throw Object.assign(new Error('not_found'), {
+      status: 404,
+      code: 'not_found',
+    });
+  }
+  if (!msg.is_mine) {
+    throw Object.assign(new Error('forbidden'), {
+      status: 403,
+      code: 'forbidden',
+    });
+  }
+  if (msg.is_deleted) {
+    return { ok: true, message: { ...msg, body: '', is_deleted: true } };
+  }
+  msg.is_deleted = true;
+  msg.body = '';
+  return { ok: true, message: { ...msg } };
 }
 
 export async function mockPostCourseReview(

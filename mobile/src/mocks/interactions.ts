@@ -218,6 +218,9 @@ export async function mockFetchProfile(profileId: number): Promise<ProfilePayloa
     is_private: false,
     follow_state: isOwn ? 'self' : isFollowing ? 'following' : 'none',
     can_view_content: true,
+    // Mirror Cap/Django: private timetable for profileId 99 only in mocks.
+    can_view_timetable: isOwn || profileId !== 99,
+    is_timetable_public: isOwn ? false : profileId !== 99,
     is_blocked: false,
     can_send_dm: !isOwn,
     dm_room_id: null,

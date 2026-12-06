@@ -34,6 +34,8 @@ test('student-life API modules exist with mock gate', () => {
   assert.match(timetable, /\/api\/timetable\/slots\//);
   assert.match(timetable, /\/api\/timetable\/slot\//);
   assert.match(timetable, /\/api\/timetable\/visibility\//);
+  assert.match(timetable, /\/api\/timetable\/user\/\$\{/);
+  assert.match(timetable, /fetchUserTimetableSlots/);
   const courses = read('src/api/courses.ts');
   assert.match(courses, /\/api\/v1\/courses\/discover\//);
   assert.match(courses, /\/api\/v1\/courses\/search\//);
@@ -47,6 +49,7 @@ test('queryKeys scoped for student-life', () => {
     'fleaList',
     'fleaProduct',
     'timetableSlots',
+    'timetableUserSlots',
     'coursesDiscover',
     'coursesSearch',
     'courseOffering',
@@ -116,7 +119,9 @@ test('mock Japanese dummy data present', () => {
   assert.match(mock, /早稲田/);
   assert.match(mock, /mockSearch/);
   assert.match(mock, /mockTimetableSlots/);
+  assert.match(mock, /mockFetchUserTimetableSlots/);
   assert.match(mock, /mockCoursesDiscover/);
+  assert.match(mock, /mockDeleteCourseTalkMessage/);
 });
 
 console.log('student-life verify OK');

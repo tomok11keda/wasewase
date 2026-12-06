@@ -14,6 +14,7 @@ import {
   mockOpenCourseTalk,
   mockPostCourseReview,
   mockCourseTalkMessages,
+  mockDeleteCourseTalkMessage,
   mockSendCourseTalkMessage,
   mockUnenrollCourseOffering,
   type CourseDiscoverResponse,
@@ -24,6 +25,7 @@ import {
   type CourseReviewPostResult,
   type CourseReviewsResponse,
   type CourseSearchResponse,
+  type CourseTalkDeleteResult,
   type CourseTalkMessagesPage,
   type CourseTalkPayload,
   type CourseTalkSendResult,
@@ -43,6 +45,7 @@ export type {
   CourseReviewPostResult,
   CourseReviewsResponse,
   CourseSearchResponse,
+  CourseTalkDeleteResult,
   CourseTalkMessagesPage,
   CourseTalkPayload,
   CourseTalkSendResult,
@@ -191,6 +194,21 @@ export async function sendCourseTalkMessage(
     method: 'POST',
     path: `/api/v1/courses/talk/${roomId}/messages/send/`,
     body: { body },
+  });
+}
+
+/** Soft-delete own talk message. Backend rejects others with 403. */
+export async function deleteCourseTalkMessage(
+  roomId: number,
+  messageId: number
+): Promise<CourseTalkDeleteResult> {
+  if (useMock()) {
+    return mockDeleteCourseTalkMessage(roomId, messageId);
+  }
+  return apiRequest<CourseTalkDeleteResult>({
+    method: 'POST',
+    path: `/api/v1/courses/talk/${roomId}/messages/${messageId}/delete/`,
+    body: {},
   });
 }
 

@@ -91,7 +91,7 @@ export default function TimetableScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <View style={styles.header}>
-        <Text style={styles.title}>時間割</Text>
+        <Text style={styles.title}>自分の時間割</Text>
         <Text style={styles.lead}>
           マスをタップして科目名・教室を編集（{filledCount}コマ）
         </Text>

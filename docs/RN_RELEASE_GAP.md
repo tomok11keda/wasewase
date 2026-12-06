@@ -62,7 +62,7 @@ Cross-links: [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRA
 |----|-----|-------|
 | P2-1 | **Coupons** | Not a student tab (prod parity: 5th tab is フリマ). `couponsEnabled=false`. Future tab only after flea→Discover IA. |
 | P2-2 | **Discover flea IA moves** | Deferred; until then keep independent フリマ tab + flea deep links. |
-| P2-3 | **Nice-to-have polish** | DM share cards; in-room group invite UI; delete message; rich notification deep links; etc. **Timetable/courses Cap→RN gaps** (other-user timetable, course talk delete; OfficialClass deferred) are detailed in [`COURSES_TIMETABLE_GAP.md`](./COURSES_TIMETABLE_GAP.md) — next recommended RN work: (1) other-user timetable, (2) talk message delete. |
+| P2-3 | **Nice-to-have polish** | DM share cards; in-room group invite UI; DM delete message; rich notification deep links; etc. Other-user timetable + course talk delete are **done** (see [`COURSES_TIMETABLE_GAP.md`](./COURSES_TIMETABLE_GAP.md)). OfficialClass still deferred until #4 product land. |
 
 ---
 

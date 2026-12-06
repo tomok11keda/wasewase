@@ -20,6 +20,7 @@ test('courses API covers enroll / talk / reviews with mock gate', () => {
   assert.match(courses, /\/api\/v1\/courses\/talk\/\$\{.*\}\/messages\//);
   assert.match(courses, /messages\/send\//);
   assert.match(courses, /\/api\/v1\/courses\/offerings\/\$\{.*\}\/reviews\//);
+  assert.match(courses, /messages\/\$\{.*\}\/delete\//);
   for (const name of [
     'enrollCourseOffering',
     'unenrollCourseOffering',
@@ -27,6 +28,7 @@ test('courses API covers enroll / talk / reviews with mock gate', () => {
     'leaveCourseTalk',
     'fetchCourseTalkMessages',
     'sendCourseTalkMessage',
+    'deleteCourseTalkMessage',
     'postCourseReview',
   ]) {
     assert.match(courses, new RegExp(`export async function ${name}`));
@@ -40,6 +42,7 @@ test('courses API covers enroll / talk / reviews with mock gate', () => {
     'mockLeaveCourseTalk',
     'mockCourseTalkMessages',
     'mockSendCourseTalkMessage',
+    'mockDeleteCourseTalkMessage',
     'mockPostCourseReview',
   ]) {
     assert.match(mock, new RegExp(`export async function ${name}`));
@@ -48,12 +51,13 @@ test('courses API covers enroll / talk / reviews with mock gate', () => {
   assert.doesNotMatch(courses, /OfficialClass/);
 });
 
-test('queryKeys include courseTalk', () => {
+test('queryKeys include courseTalk and timetableUserSlots', () => {
   const keys = read('src/api/queryKeys.ts');
   assert.match(keys, /courseTalk:\s*\(roomId/);
   assert.match(keys, /courseOffering:/);
   assert.match(keys, /courseReviews:/);
   assert.match(keys, /timetableSlots:/);
+  assert.match(keys, /timetableUserSlots:/);
 });
 
 test('course detail wires enroll / talk / review UI', () => {
@@ -84,9 +88,48 @@ test('course talk chat screen mirrors DM patterns', () => {
   assert.match(talk, /再試行/);
 });
 
-test('stack registers course talk route', () => {
+test('course talk supports own-message delete with confirm', () => {
+  const talk = read('app/courses/talk/[roomId].tsx');
+  assert.match(talk, /deleteCourseTalkMessage/);
+  assert.match(talk, /Alert\.alert/);
+  assert.match(talk, /このメッセージを削除しますか/);
+  assert.match(talk, /is_mine/);
+  assert.match(talk, /is_deleted/);
+  assert.match(talk, /このメッセージは削除されました/);
+  assert.match(talk, /onLongPress/);
+  const mock = read('src/mocks/studentLife.ts');
+  assert.match(mock, /mockDeleteCourseTalkMessage/);
+  assert.match(mock, /is_mine/);
+  assert.match(mock, /status:\s*403/);
+});
+
+test('other-user timetable API and screens', () => {
+  const timetableApi = read('src/api/timetable.ts');
+  assert.match(timetableApi, /fetchUserTimetableSlots/);
+  assert.match(timetableApi, /\/api\/timetable\/user\/\$\{/);
+  const mock = read('src/mocks/studentLife.ts');
+  assert.match(mock, /mockFetchUserTimetableSlots/);
+  assert.match(mock, /read_only/);
+  assert.ok(existsSync(join(root, 'components/TimetableReadOnlyGrid.tsx')));
+  assert.ok(existsSync(join(root, 'app/timetable/user/[userPk].tsx')));
+  const other = read('app/timetable/user/[userPk].tsx');
+  assert.match(other, /fetchUserTimetableSlots/);
+  assert.match(other, /閲覧のみ|非公開/);
+  assert.match(other, /TimetableReadOnlyGrid/);
+  const profile = read('app/users/[id].tsx');
+  assert.match(profile, /can_view_timetable/);
+  assert.match(profile, /fetchUserTimetableSlots/);
+  assert.match(profile, /このユーザーの時間割は非公開です/);
+  assert.match(profile, /timetable\/user/);
+  const contracts = read('src/api/contracts.ts');
+  assert.match(contracts, /can_view_timetable/);
+  assert.match(contracts, /is_timetable_public/);
+});
+
+test('stack registers course talk and other-user timetable routes', () => {
   const layout = read('app/_layout.tsx');
   assert.match(layout, /courses\/talk\/\[roomId\]/);
+  assert.match(layout, /timetable\/user\/\[userPk\]/);
 });
 
 test('timetable shows enrolled sync note and refresh', () => {
@@ -94,6 +137,7 @@ test('timetable shows enrolled sync note and refresh', () => {
   assert.match(timetable, /履修登録|履修枠を更新|時間割に反映/);
   assert.match(timetable, /slotsQuery\.refetch|refetch\(\)/);
   assert.match(timetable, /fetchTimetableSlots/);
+  assert.match(timetable, /自分の時間割/);
 });
 
 console.log('courses verify OK');

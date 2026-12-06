@@ -87,6 +87,10 @@ export type ProfilePayload = {
   is_private: boolean;
   follow_state: FollowState;
   can_view_content: boolean;
+  /** Viewer may open this user's timetable (owner or public+allowed). */
+  can_view_timetable: boolean;
+  /** Owner's timetable visibility preference (not permission by itself). */
+  is_timetable_public: boolean;
   is_blocked: boolean;
   can_send_dm: boolean;
   dm_room_id: number | null;
