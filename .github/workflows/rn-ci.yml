@@ -6,12 +6,14 @@ on:
   push:
     branches:
       - "cursor/rn-*"
+      - "cursor/integ-*"
       - "cursor/phase*"
       - "cursor/native-*"
       - "cursor/iphone-*"
   pull_request:
     branches:
       - "cursor/rn-*"
+      - "cursor/integ-*"
       - "cursor/phase*"
       - "main"
 

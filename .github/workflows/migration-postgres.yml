@@ -7,10 +7,12 @@ on:
     branches:
       - "cursor/rn-integ-*"
       - "cursor/rn-main-*"
+      - "cursor/integ-*"
   pull_request:
     branches:
       - "main"
       - "cursor/rn-integ-*"
+      - "cursor/integ-*"
 
 concurrency:
   group: mig-pg-${{ github.workflow }}-${{ github.ref }}
