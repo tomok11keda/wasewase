@@ -84,6 +84,9 @@ class User(AbstractUser):
     objects = UserManager()
 
     class Meta:
+        # Match historical migration state until formal L4 0086 clears options={}.
+        verbose_name = "user"
+        verbose_name_plural = "users"
         constraints = [
             models.UniqueConstraint(
                 Lower("username"),
@@ -507,7 +510,10 @@ class CourseMeeting(models.Model):
             )
         ]
         indexes = [
-            models.Index(fields=["day_of_week", "period_kind", "period"]),
+            models.Index(
+                fields=["day_of_week", "period_kind", "period"],
+                name="app_coursem_day_of__7e2a1b_idx",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -649,7 +655,7 @@ class CalendarEvent(models.Model):
         verbose_name_plural = "カレンダー予定"
         ordering = ["date", "start_time", "pk"]
         indexes = [
-            models.Index(fields=["user", "date"]),
+            models.Index(fields=["user", "date"], name="app_calenda_user_id_7c8a1d_idx"),
         ]
 
     def __str__(self) -> str:
@@ -700,8 +706,8 @@ class CourseCalendarException(models.Model):
             )
         ]
         indexes = [
-            models.Index(fields=["user", "date"]),
-            models.Index(fields=["user", "status"]),
+            models.Index(fields=["user", "date"], name="app_cce_user_date_idx"),
+            models.Index(fields=["user", "status"], name="app_cce_user_status_idx"),
         ]
 
     def __str__(self) -> str:
@@ -754,9 +760,9 @@ class CourseAttendanceRecord(models.Model):
             )
         ]
         indexes = [
-            models.Index(fields=["user", "date"]),
-            models.Index(fields=["user", "status"]),
-            models.Index(fields=["offering", "date"]),
+            models.Index(fields=["user", "date"], name="app_coursea_user_id_d1c2a0_idx"),
+            models.Index(fields=["user", "status"], name="app_coursea_user_id_8f3e1b_idx"),
+            models.Index(fields=["offering", "date"], name="app_coursea_offerin_4a9c2d_idx"),
         ]
 
     def __str__(self) -> str:
@@ -2661,7 +2667,10 @@ class OrganizationRecruitingChat(models.Model):
         ]
         indexes = [
             models.Index(fields=["organization", "is_active"]),
-            models.Index(fields=["organization", "visibility", "is_active"]),
+            models.Index(
+                fields=["organization", "visibility", "is_active"],
+                name="app_organiz_organiz_vis_idx",
+            ),
         ]
 
     def __str__(self) -> str:

@@ -1,0 +1,65 @@
+# Disposable checks for formal land stack (never production DB).
+name: Formal Land CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "cursor/integ-*"
+  pull_request:
+    branches:
+      - "main"
+      - "cursor/integ-*"
+
+concurrency:
+  group: formal-land-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  django:
+    name: Django check + layer tests
+    runs-on: ubuntu-latest
+    env:
+      DJANGO_DEBUG: "1"
+      DJANGO_SECRET_KEY: "ci-only-not-for-production-secret-key-32"
+      WASE_NATIVE_JWT_AUTH_ENABLED: "0"
+      WASE_SPONSOR_ADS_ENABLED: "0"
+      WASE_OFFICIAL_CLASS_STUDENT_UI: "0"
+      BROWSE_MODE_GATE_ENABLED: "0"
+      DATABASE_PATH: ${{ github.workspace }}/ci-formal.sqlite3
+      PYTHONPATH: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install Python deps
+        run: pip install -r requirements.txt
+      - name: Django system check
+        run: python manage.py check
+      - name: makemigrations --check --dry-run
+        run: python manage.py makemigrations --check --dry-run app
+      - name: Migrate disposable SQLite
+        run: python manage.py migrate --noinput
+      - name: Layer tests (sponsor / jwt / official if present)
+        run: |
+          tests=()
+          for t in \
+            app.test_sponsor_ads \
+            app.test_native_jwt_auth \
+            app.test_native_bearer_security_matrix \
+            app.test_official_course_master \
+            app.test_official_course_student_api \
+            app.test_browse_mode_privacy
+          do
+            mod=${t#app.}
+            if [ -f "app/${mod}.py" ]; then
+              tests+=("$t")
+            fi
+          done
+          if [ ${#tests[@]} -eq 0 ]; then
+            echo "No layer test modules present; skip"
+            exit 0
+          fi
+          python manage.py test "${tests[@]}" --verbosity=1
