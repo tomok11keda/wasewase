@@ -31,12 +31,14 @@ class BrowseModePathHelperTests(SimpleTestCase):
         self.assertTrue(path_allows_without_browse_mode("/app/login"))
         self.assertTrue(path_allows_without_browse_mode("/api/v1/me/"))
         self.assertTrue(path_allows_without_browse_mode("/api/v1/auth/browse/"))
+        self.assertTrue(path_allows_without_browse_mode("/api/v1/native/auth/login/"))
         self.assertFalse(path_allows_without_browse_mode("/api/v1/timeline/"))
         self.assertFalse(path_allows_without_browse_mode("/app/"))
 
     def test_browse_mode_allows_only_preview_apis(self):
         self.assertTrue(path_allows_browse_mode_api("/api/v1/me/"))
         self.assertTrue(path_allows_browse_mode_api("/api/v1/auth/browse/"))
+        self.assertTrue(path_allows_browse_mode_api("/api/v1/native/auth/login/"))
         self.assertTrue(path_allows_browse_mode_api("/api/v1/courses/meta/"))
         self.assertFalse(path_allows_browse_mode_api("/api/v1/courses/discover/"))
         self.assertFalse(path_allows_browse_mode_api("/api/v1/timeline/"))
