@@ -2,9 +2,12 @@
 __pycache__/
 *.pyc
 db.sqlite3
+.data/
 media/
 staticfiles/
 .env
+.env.local
+mobile/.env.local
 node_modules/
 .capacitor/
 frontend/dist/
@@ -13,3 +16,7 @@ frontend/node_modules/
 
 # Firebase iOS config (local only — public repo)
 GoogleService-Info.plist
+
+# Expo
+.expo/
+mobile/.expo/

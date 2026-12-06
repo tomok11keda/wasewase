@@ -352,6 +352,7 @@ class CourseOffering(models.Model):
     class Source(models.TextChoices):
         USER = "user", "ユーザー"
         ADMIN = "admin", "管理者"
+        OFFICIAL = "official", "公式マスター"
 
     class Status(models.TextChoices):
         ACTIVE = "active", "有効"
@@ -507,7 +508,10 @@ class CourseMeeting(models.Model):
             )
         ]
         indexes = [
-            models.Index(fields=["day_of_week", "period_kind", "period"]),
+            models.Index(
+                fields=["day_of_week", "period_kind", "period"],
+                name="app_coursem_day_of__7e2a1b_idx",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -520,6 +524,279 @@ class CourseMeeting(models.Model):
         )
         return f"{prefix}{self.period}-d{self.day_of_week}"
 
+
+class OfficialClass(models.Model):
+    """公式／公開配当表由来の開講クラス（Option B）。
+
+    CourseOffering とは分離。subject_key 等は取得できたときだけ埋める。
+    未取得時は provisional_identity（配当表フィールド由来）で一意化する。
+    """
+
+    class PublicationStatus(models.TextChoices):
+        RESEARCH_ONLY = "research_only", "研究検証のみ"
+        INTERNAL = "internal", "内部"
+        PUBLIC = "public", "公開可"
+
+    academic_year = models.PositiveIntegerField("年度", db_index=True)
+    school = models.CharField("学部", max_length=50, db_index=True)
+    section = models.CharField("区分", max_length=120, blank=True)
+    title = models.CharField("科目名", max_length=200)
+    title_normalized = models.CharField(
+        "正規化科目名", max_length=200, blank=True, db_index=True
+    )
+    haibun_class_no = models.CharField(
+        "配当表クラス番号",
+        max_length=16,
+        blank=True,
+        help_text="公開配当表のクラス列。シラバスクラスコードの代替ではない。",
+    )
+    instructor = models.CharField("担当教員", max_length=200, blank=True)
+    instructor_normalized = models.CharField(
+        "正規化教員名", max_length=200, blank=True, db_index=True
+    )
+    semester_code = models.CharField("学期コード", max_length=32, blank=True)
+    semester_label = models.CharField("学期表示", max_length=32, blank=True)
+    credits = models.CharField("単位", max_length=20, blank=True)
+    modality_raw = models.CharField("授業実施方法", max_length=40, blank=True)
+    is_cancelled = models.BooleanField("本年度休講", default=False)
+    subject_key = models.CharField(
+        "科目キー",
+        max_length=32,
+        blank=True,
+        help_text="公式シラバスの科目キー。未取得なら空。推測生成禁止。",
+    )
+    syllabus_class_code = models.CharField(
+        "シラバスクラスコード",
+        max_length=16,
+        blank=True,
+        help_text="公式シラバスのクラスコード。未取得なら空。",
+    )
+    course_code = models.CharField("コースコード", max_length=32, blank=True)
+    provisional_identity = models.CharField(
+        "暫定識別子",
+        max_length=64,
+        unique=True,
+        help_text="配当表フィールドから決定的に導出。公式キーの代替ではない。",
+    )
+    source_url = models.URLField("出典URL", blank=True)
+    source_listing_page = models.URLField("掲載ページ", blank=True)
+    source_extract_line = models.PositiveIntegerField("抽出行", default=0)
+    source_raw_line = models.TextField("元行", blank=True)
+    parse_flags = models.CharField("抽出フラグ", max_length=200, blank=True)
+    needs_human_review = models.BooleanField(default=False)
+    publication_status = models.CharField(
+        "公開状態",
+        max_length=32,
+        choices=PublicationStatus.choices,
+        default=PublicationStatus.RESEARCH_ONLY,
+        db_index=True,
+    )
+    canonical_offering = models.ForeignKey(
+        CourseOffering,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="official_canonical_for",
+        verbose_name="正規CourseOffering",
+        help_text="新規履修・共通トークの受け皿。他Offeringの自動統合はしない。",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "公式開講クラス"
+        verbose_name_plural = "公式開講クラス"
+        ordering = ["academic_year", "school", "title", "haibun_class_no", "pk"]
+        indexes = [
+            models.Index(fields=["academic_year", "school", "title_normalized"]),
+            models.Index(fields=["subject_key", "syllabus_class_code"]),
+            models.Index(
+                fields=["publication_status", "academic_year", "school"],
+                name="app_officia_pub_ys_idx",
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["academic_year", "subject_key", "syllabus_class_code"],
+                condition=models.Q(subject_key__gt="")
+                & models.Q(syllabus_class_code__gt=""),
+                name="uniq_official_class_syllabus_identity",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.academic_year} {self.school} {self.title} #{self.haibun_class_no}"
+
+
+class OfficialMeeting(models.Model):
+    """OfficialClass の曜日・時限。"""
+
+    official_class = models.ForeignKey(
+        OfficialClass,
+        on_delete=models.CASCADE,
+        related_name="meetings",
+        verbose_name="公式開講クラス",
+    )
+    day_of_week = models.PositiveSmallIntegerField(
+        "曜日", null=True, blank=True, help_text="0=月 … 6=日。ODはnull可。"
+    )
+    period = models.PositiveSmallIntegerField("時限", null=True, blank=True)
+    period_kind = models.CharField(
+        "時限種別",
+        max_length=16,
+        choices=CourseOffering.PeriodKind.choices,
+        default=CourseOffering.PeriodKind.PERIOD,
+    )
+    raw = models.CharField("元表記", max_length=32, blank=True)
+    fingerprint = models.CharField("指紋", max_length=64, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "公式ミーティング"
+        verbose_name_plural = "公式ミーティング"
+        ordering = ["id"]
+        indexes = [
+            models.Index(
+                fields=["day_of_week", "period", "period_kind"],
+                name="app_offmeet_slot_idx",
+            ),
+        ]
+
+
+class OfferingOfficialLink(models.Model):
+    """既存 CourseOffering と OfficialClass の対応（1 Offering = 最大1公式）。"""
+
+    class MatchMethod(models.TextChoices):
+        MANUAL = "manual", "人手"
+        SUGGESTED = "suggested", "候補"
+        CREATED_FROM_OFFICIAL = "created_from_official", "公式から作成"
+        EXACT_PROVISIONAL = "exact_provisional", "暫定キー一致"
+
+    offering = models.OneToOneField(
+        CourseOffering,
+        on_delete=models.CASCADE,
+        related_name="official_link",
+        verbose_name="開講授業",
+    )
+    official_class = models.ForeignKey(
+        OfficialClass,
+        on_delete=models.CASCADE,
+        related_name="offering_links",
+        verbose_name="公式開講クラス",
+    )
+    match_method = models.CharField(
+        "対応方法",
+        max_length=32,
+        choices=MatchMethod.choices,
+        default=MatchMethod.MANUAL,
+    )
+    confidence = models.FloatField("信頼度", default=1.0)
+    reviewed_at = models.DateTimeField("確認日時", null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "開講公式リンク"
+        verbose_name_plural = "開講公式リンク"
+        indexes = [
+            models.Index(fields=["official_class", "match_method"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"offering={self.offering_id} → official={self.official_class_id}"
+
+
+class OfficialClassImportBatch(models.Model):
+    """公式CSVインポートの実行履歴（dry-run含む）。"""
+
+    class Status(models.TextChoices):
+        DRY_RUN = "dry_run", "ドライラン"
+        COMMITTED = "committed", "コミット済"
+        FAILED = "failed", "失敗"
+
+    source_path = models.CharField("CSVパス", max_length=500)
+    source_sha256 = models.CharField("CSV SHA256", max_length=64, blank=True)
+    dry_run = models.BooleanField("ドライラン", default=True)
+    publication_status = models.CharField(
+        "適用公開状態",
+        max_length=32,
+        default=OfficialClass.PublicationStatus.RESEARCH_ONLY,
+    )
+    status = models.CharField(
+        "状態",
+        max_length=16,
+        choices=Status.choices,
+        default=Status.DRY_RUN,
+        db_index=True,
+    )
+    total_rows = models.PositiveIntegerField(default=0)
+    created_count = models.PositiveIntegerField(default=0)
+    updated_count = models.PositiveIntegerField(default=0)
+    skipped_duplicate_count = models.PositiveIntegerField(default=0)
+    rejected_count = models.PositiveIntegerField(default=0)
+    summary_json = models.TextField("サマリJSON", blank=True)
+    error_message = models.TextField("エラー", blank=True)
+    started_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="official_class_import_batches",
+        verbose_name="実行者",
+    )
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "公式CSVインポート履歴"
+        verbose_name_plural = "公式CSVインポート履歴"
+        ordering = ["-started_at"]
+
+    def __str__(self) -> str:
+        mode = "dry-run" if self.dry_run else "commit"
+        return f"#{self.pk} {mode} {self.source_path} ({self.status})"
+
+
+class OfficialClassImportRow(models.Model):
+    """インポート1行分の結果。"""
+
+    class Action(models.TextChoices):
+        CREATE = "create", "作成"
+        UPDATE = "update", "更新"
+        SKIP_DUPLICATE = "skip_duplicate_in_file", "ファイル内重複スキップ"
+        REJECT = "reject", "却下"
+        UNCHANGED = "unchanged", "変更なし"
+
+    batch = models.ForeignKey(
+        OfficialClassImportBatch,
+        on_delete=models.CASCADE,
+        related_name="rows",
+        verbose_name="バッチ",
+    )
+    line_no = models.PositiveIntegerField("行番号")
+    action = models.CharField("アクション", max_length=32, choices=Action.choices)
+    provisional_identity = models.CharField("暫定識別子", max_length=64, blank=True)
+    title = models.CharField("科目名", max_length=200, blank=True)
+    reasons = models.CharField("理由", max_length=500, blank=True)
+    official_class = models.ForeignKey(
+        OfficialClass,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="import_rows",
+        verbose_name="公式クラス",
+    )
+
+    class Meta:
+        verbose_name = "公式CSVインポート行"
+        verbose_name_plural = "公式CSVインポート行"
+        ordering = ["batch_id", "line_no"]
+        indexes = [
+            models.Index(fields=["batch", "action"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"batch={self.batch_id} L{self.line_no} {self.action}"
 
 class CourseEnrollment(models.Model):
     """ユーザーの履修（時間割登録）状態。"""
@@ -649,7 +926,7 @@ class CalendarEvent(models.Model):
         verbose_name_plural = "カレンダー予定"
         ordering = ["date", "start_time", "pk"]
         indexes = [
-            models.Index(fields=["user", "date"]),
+            models.Index(fields=["user", "date"], name="app_calenda_user_id_7c8a1d_idx"),
         ]
 
     def __str__(self) -> str:
@@ -700,8 +977,8 @@ class CourseCalendarException(models.Model):
             )
         ]
         indexes = [
-            models.Index(fields=["user", "date"]),
-            models.Index(fields=["user", "status"]),
+            models.Index(fields=["user", "date"], name="app_cce_user_date_idx"),
+            models.Index(fields=["user", "status"], name="app_cce_user_status_idx"),
         ]
 
     def __str__(self) -> str:
@@ -754,9 +1031,9 @@ class CourseAttendanceRecord(models.Model):
             )
         ]
         indexes = [
-            models.Index(fields=["user", "date"]),
-            models.Index(fields=["user", "status"]),
-            models.Index(fields=["offering", "date"]),
+            models.Index(fields=["user", "date"], name="app_coursea_user_id_d1c2a0_idx"),
+            models.Index(fields=["user", "status"], name="app_coursea_user_id_8f3e1b_idx"),
+            models.Index(fields=["offering", "date"], name="app_coursea_offerin_4a9c2d_idx"),
         ]
 
     def __str__(self) -> str:
@@ -2661,7 +2938,10 @@ class OrganizationRecruitingChat(models.Model):
         ]
         indexes = [
             models.Index(fields=["organization", "is_active"]),
-            models.Index(fields=["organization", "visibility", "is_active"]),
+            models.Index(
+                fields=["organization", "visibility", "is_active"],
+                name="app_organiz_organiz_vis_idx",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -3226,3 +3506,218 @@ class OrganizationChatEventRsvp(models.Model):
     def __str__(self) -> str:
         return f"event={self.event_id} user={self.user_id} ({self.answer})"
 
+
+class SponsoredAd(models.Model):
+    """手動運用のスポンサー／公式プロモーション。通常投稿・商品とは別モデル。"""
+
+    class Kind(models.TextChoices):
+        INTERNAL_PROMOTION = "internal_promotion", "公式プロモーション"
+        SPONSORED = "sponsored", "外部スポンサー"
+
+    kind = models.CharField(
+        "種別",
+        max_length=32,
+        choices=Kind.choices,
+        default=Kind.SPONSORED,
+        db_index=True,
+    )
+    sponsor_name = models.CharField("スポンサー名", max_length=80)
+    title = models.CharField("タイトル", max_length=120)
+    description = models.TextField("説明", blank=True, default="")
+    image = models.ImageField(
+        "画像",
+        upload_to="sponsor_ads/",
+        blank=True,
+        null=True,
+        help_text="任意。カード用の横長画像を推奨。",
+    )
+    cta_url = models.URLField(
+        "CTAリンク",
+        max_length=500,
+        help_text="外部リンクは HTTPS 必須。",
+    )
+    cta_label = models.CharField(
+        "CTAラベル",
+        max_length=40,
+        default="詳しく見る",
+        blank=False,
+    )
+    is_active = models.BooleanField(
+        "公開中",
+        default=False,
+        db_index=True,
+        help_text="OFF のあいだはどの掲載場所にも出さない。",
+    )
+    starts_at = models.DateTimeField("掲載開始", db_index=True)
+    ends_at = models.DateTimeField("掲載終了", db_index=True)
+    priority = models.PositiveSmallIntegerField(
+        "優先度",
+        default=100,
+        help_text="小さいほど優先。同掲載場所で複数あるときの並び。",
+    )
+    admin_notes = models.TextField(
+        "内部メモ",
+        blank=True,
+        default="",
+        help_text="ユーザーには表示しない。",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "スポンサー広告"
+        verbose_name_plural = "スポンサー広告"
+        ordering = ["priority", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    kind__in=["internal_promotion", "sponsored"]
+                ),
+                name="app_sponsor_ad_kind_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(ends_at__gt=models.F("starts_at")),
+                name="app_sponsor_ad_ends_after_starts",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["is_active", "starts_at", "ends_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sponsor_name}: {self.title}"
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        from urllib.parse import urlparse
+
+        super().clean()
+        raw = (self.cta_url or "").strip()
+        if not raw:
+            raise ValidationError({"cta_url": "CTAリンクは必須です。"})
+        parsed = urlparse(raw)
+        if parsed.scheme.lower() != "https":
+            raise ValidationError(
+                {"cta_url": "外部リンクは HTTPS（https://）である必要があります。"}
+            )
+        if not parsed.netloc:
+            raise ValidationError({"cta_url": "有効な URL を入力してください。"})
+        if self.starts_at and self.ends_at and self.ends_at <= self.starts_at:
+            raise ValidationError({"ends_at": "終了日時は開始日時より後にしてください。"})
+
+    @property
+    def badge_label(self) -> str:
+        if self.kind == self.Kind.INTERNAL_PROMOTION:
+            return "公式からのお知らせ"
+        return "スポンサー"
+
+
+class SponsoredAdPlacement(models.Model):
+    """広告×掲載場所。1広告を複数枠へ出せる。効果測定も枠単位。"""
+
+    class Placement(models.TextChoices):
+        HOME_FEED = "home_feed", "ホームフィード"
+        DISCOVER_FEATURED = "discover_featured", "見つける・おすすめサービス"
+        # 将来枠（今回 UI 未実装。識別子だけ予約）
+        FLEA_BANNER = "flea_banner", "フリマバナー（将来）"
+        COURSES_FEED = "courses_feed", "授業フィード（将来）"
+        TIMETABLE = "timetable", "時間割（将来）"
+
+    ad = models.ForeignKey(
+        SponsoredAd,
+        on_delete=models.CASCADE,
+        related_name="placements",
+        verbose_name="広告",
+    )
+    placement = models.CharField(
+        "掲載場所",
+        max_length=32,
+        choices=Placement.choices,
+        db_index=True,
+    )
+    is_enabled = models.BooleanField(
+        "この枠で有効",
+        default=True,
+        db_index=True,
+    )
+    impression_count = models.PositiveIntegerField("表示回数", default=0)
+    click_count = models.PositiveIntegerField("クリック数", default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "スポンサー広告の掲載枠"
+        verbose_name_plural = "スポンサー広告の掲載枠"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["ad", "placement"],
+                name="uniq_sponsor_ad_placement",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    placement__in=[
+                        "home_feed",
+                        "discover_featured",
+                        "flea_banner",
+                        "courses_feed",
+                        "timetable",
+                    ]
+                ),
+                name="app_sponsor_ad_placement_valid",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["placement", "is_enabled"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.ad_id}:{self.placement}"
+
+
+class NativeRefreshToken(models.Model):
+    """Opaque rotating refresh tokens for the native (Expo) client.
+
+    Access JWTs are short-lived and not stored. Refresh secrets are hashed at rest.
+    Reuse of a revoked token in the same family revokes the entire family.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="native_refresh_tokens",
+    )
+    # SHA-256 hex digest of the opaque refresh secret (never store plaintext).
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    family_id = models.UUIDField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    replaced_by = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="replaces",
+    )
+    user_agent = models.CharField(max_length=256, blank=True, default="")
+    # Optional client-provided device label for account-switch UX (not push).
+    device_label = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "family_id"], name="app_nativer_user_id_family_idx"),
+            models.Index(fields=["user", "revoked_at"], name="app_nativer_user_id_revoke_idx"),
+        ]
+
+    def __str__(self) -> str:
+        state = "revoked" if self.revoked_at else "active"
+        return f"NativeRefreshToken(user={self.user_id}, {state})"
+
+    @property
+    def is_active(self) -> bool:
+        from django.utils import timezone
+
+        if self.revoked_at is not None:
+            return False
+        return self.expires_at > timezone.now()

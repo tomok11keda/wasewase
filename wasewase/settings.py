@@ -279,8 +279,13 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    # Cookie-less + cryptographically valid access JWT only → CSRF skip.
+    # Session-cookie requests never skip CSRF via Bearer (see security matrix tests).
+    'app.native_bearer_middleware.NativeBearerCsrfExemptMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Attach request.user from access JWT when session is anonymous (session wins).
+    'app.native_bearer_middleware.NativeBearerAuthenticationMiddleware',
     'app.middleware.LastSeenMiddleware',
     'app.middleware.BrowseModeGateMiddleware',
     # Convert /api/v1/* login redirects (gate + @login_required) to JSON 401
@@ -325,8 +330,9 @@ def _resolve_sqlite_db_path() -> Path:
     - ローカル: プロジェクト直下の db.sqlite3
     - Render: 永続ディスク配下（再起動・デプロイ後も保持）
     DATABASE_PATH があればそちらを最優先。
+    WASE_TEST_SQLITE は使い捨て検証用（共有/本番 DB には使わない）。
     """
-    custom_path = _env("DATABASE_PATH")
+    custom_path = _env("DATABASE_PATH") or _env("WASE_TEST_SQLITE")
     if custom_path:
         return Path(custom_path)
 
@@ -600,6 +606,12 @@ WASE_INFEED_AD_INTERVAL = env.int("WASE_INFEED_AD_INTERVAL", default=3)
 # True: インフィード HTML はアプリ（IS_APP）のみ。Web は将来用にフラグだけ用意。
 WASE_INFEED_ADS_APP_ONLY = env.bool("WASE_INFEED_ADS_APP_ONLY", default=True)
 
+# ---------------------------------------------------------------------------
+# スポンサー広告 / 公式プロモーション（AdMob とは別）
+# 本番は必ず False。True にしても is_active な在庫が無ければ枠は出ない。
+# ---------------------------------------------------------------------------
+WASE_SPONSOR_ADS_ENABLED = env.bool("WASE_SPONSOR_ADS_ENABLED", default=False)
+
 # 団体あたり同時に有効な団体チャット数。後から環境変数で上げられる。
 MAX_ACTIVE_ORGANIZATION_CHATS = env.int("MAX_ACTIVE_ORGANIZATION_CHATS", default=12)
 
@@ -622,3 +634,28 @@ _PUSH_FLAG = _env("PUSH_NOTIFICATIONS_ENABLED").lower() in ("1", "true", "yes", 
 PUSH_NOTIFICATIONS_ENABLED = _PUSH_FLAG and bool(
     FIREBASE_CREDENTIALS_JSON or FIREBASE_CREDENTIALS_PATH
 )
+
+# ---------------------------------------------------------------------------
+# Native (Expo) JWT auth — disabled by default. SPA session auth unchanged.
+# Production must set WASE_JWT_SIGNING_KEY independently of SECRET_KEY.
+# ---------------------------------------------------------------------------
+WASE_NATIVE_JWT_AUTH_ENABLED = env.bool("WASE_NATIVE_JWT_AUTH_ENABLED", default=False)
+
+# OfficialClass student UI (Capacitor timetable "公式から選ぶ"). Default OFF.
+WASE_OFFICIAL_CLASS_STUDENT_UI = env.bool(
+    "WASE_OFFICIAL_CLASS_STUDENT_UI",
+    default=False,
+)
+_OFFICIAL_PILOT_SCHOOLS_RAW = env.str(
+    "WASE_OFFICIAL_CLASS_PILOT_SCHOOLS",
+    default="商学部",
+)
+WASE_OFFICIAL_CLASS_PILOT_SCHOOLS = [
+    s.strip() for s in _OFFICIAL_PILOT_SCHOOLS_RAW.split(",") if s.strip()
+]
+WASE_JWT_SIGNING_KEY = _env("WASE_JWT_SIGNING_KEY")
+WASE_JWT_ACCESS_TTL_SECONDS = env.int("WASE_JWT_ACCESS_TTL_SECONDS", default=900)
+WASE_JWT_REFRESH_TTL_SECONDS = env.int(
+    "WASE_JWT_REFRESH_TTL_SECONDS", default=60 * 60 * 24 * 30
+)
+WASE_JWT_PENDING_TTL_SECONDS = env.int("WASE_JWT_PENDING_TTL_SECONDS", default=900)
