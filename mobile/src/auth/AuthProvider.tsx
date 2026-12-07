@@ -13,6 +13,10 @@ import { queryClient } from '@/src/api/queryClient';
 import * as authApi from '@/src/auth/authApi';
 import { clearTokens, loadTokens, saveTokens } from '@/src/auth/tokenStore';
 import type { AuthStatus, MePayload } from '@/src/auth/types';
+import {
+  ensurePushRegistration,
+  ensurePushUnregister,
+} from '@/src/push/pushRegistration';
 
 type AuthContextValue = {
   status: AuthStatus;
@@ -49,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const profile = await authApi.fetchMe();
         setMe(profile);
         setStatus('authenticated');
+        void ensurePushRegistration();
         return;
       } catch (err) {
         if (err instanceof ApiClientError && err.status === 401) {
@@ -62,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setMemoryAccessToken(pair.access_token);
             setMe(pair.me);
             setStatus('authenticated');
+            void ensurePushRegistration();
             return;
           } catch {
             await clearTokens();
@@ -105,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMemoryAccessToken(pair.access_token);
       setMe(pair.me);
       setStatus('authenticated');
+      void ensurePushRegistration();
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.code === 'email_verification_required') {
@@ -142,6 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Best-effort server revoke; always clear local.
     }
+    void ensurePushUnregister();
     await clearTokens();
     setMemoryAccessToken(null);
     setMe(null);

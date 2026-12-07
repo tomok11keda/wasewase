@@ -3,6 +3,9 @@
 本番 API / 本番 DB / 本番アカウントは使いません。  
 Bundle ID: `com.wasewase.app.rn`
 
+> **最短ルートの要約:** [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md)  
+> Simulator.app 探索や Expo Web 本線化は避け、既存 Dev Client + 本スクリプトを使う。
+
 > **Expo Go 経路は一時的な疎通用です。**  
 > 実機の本線は **Development Build（Dev Client）** — 手順は  
 > **[IPHONE_DEV_BUILD.md](./IPHONE_DEV_BUILD.md)** を優先してください  

@@ -1,9 +1,9 @@
-import { SymbolView } from 'expo-symbols';
 import { Tabs } from 'expo-router';
 
 import Colors from '@/constants/Colors';
 import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { TabBarIcon } from '@/components/TabBarIcon';
 
 /**
  * First RN store release keeps production Capacitor tab parity:
@@ -33,11 +33,7 @@ export default function TabLayout() {
           title: 'ホーム',
           headerTitle: 'わせわせ',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: 'house.fill', android: 'home', web: 'home' }}
-              tintColor={color}
-              size={26}
-            />
+            <TabBarIcon color={color} ios="house.fill" android="home" webGlyph="⌂" />
           ),
         }}
       />
@@ -46,10 +42,11 @@ export default function TabLayout() {
         options={{
           title: '見つける',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: 'magnifyingglass', android: 'search', web: 'search' }}
-              tintColor={color}
-              size={26}
+            <TabBarIcon
+              color={color}
+              ios="magnifyingglass"
+              android="search"
+              webGlyph="⌕"
             />
           ),
         }}
@@ -59,10 +56,11 @@ export default function TabLayout() {
         options={{
           title: '時間割',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: 'calendar', android: 'calendar_month', web: 'calendar_month' }}
-              tintColor={color}
-              size={26}
+            <TabBarIcon
+              color={color}
+              ios="calendar"
+              android="calendar_month"
+              webGlyph="▦"
             />
           ),
         }}
@@ -72,14 +70,11 @@ export default function TabLayout() {
         options={{
           title: '授業',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'graduationcap.fill',
-                android: 'school',
-                web: 'school',
-              }}
-              tintColor={color}
-              size={26}
+            <TabBarIcon
+              color={color}
+              ios="graduationcap.fill"
+              android="school"
+              webGlyph="🎓"
             />
           ),
         }}
@@ -89,14 +84,11 @@ export default function TabLayout() {
         options={{
           title: 'フリマ',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'bag.fill',
-                android: 'shopping_bag',
-                web: 'shopping_bag',
-              }}
-              tintColor={color}
-              size={26}
+            <TabBarIcon
+              color={color}
+              ios="bag.fill"
+              android="shopping_bag"
+              webGlyph="👜"
             />
           ),
         }}

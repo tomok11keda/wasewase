@@ -9,4 +9,4 @@ Derived from integration candidate PR #51 without rewriting open PR branches.
 | L3 | `cursor/integ-l3-official-e87e` | L2 | OfficialClass + `0083–0085`, Cap static rebuild, flag OFF |
 | L4 | `cursor/integ-l4-rn-e87e` | L3 | RN through #49 + Meta-only `0086` + migration CI |
 
-Do **not** merge to `main` without human approval. Production flags stay OFF.
+**Status (2026-12-06 CT):** L1–L4 merged to `main` (`dbd2e3e`). Production flags stay OFF. Next: RN Dev Build soak — [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md).

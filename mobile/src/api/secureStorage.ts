@@ -1,13 +1,15 @@
 /**
- * Native secure storage seam for future auth tokens / session material.
- * Phase 0 does not persist credentials. expo-secure-store is wired so the
- * architecture is ready without enabling live login.
+ * Token / session material storage.
+ * Native: expo-secure-store when available.
+ * Web: sessionStorage (tab-scoped) so Expo web smoke keeps login across
+ * reloads without pretending to be a production SecureStore equivalent.
  */
 
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
 const memory = new Map<string, string>();
+const WEB_PREFIX = 'wase.secure.';
 
 async function canUseSecureStore(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
@@ -18,9 +20,24 @@ async function canUseSecureStore(): Promise<boolean> {
   }
 }
 
+function webStore(): Storage | null {
+  if (Platform.OS !== 'web') return null;
+  try {
+    if (typeof sessionStorage === 'undefined') return null;
+    return sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 export async function secureSet(key: string, value: string): Promise<void> {
   if (await canUseSecureStore()) {
     await SecureStore.setItemAsync(key, value);
+    return;
+  }
+  const web = webStore();
+  if (web) {
+    web.setItem(WEB_PREFIX + key, value);
     return;
   }
   memory.set(key, value);
@@ -30,6 +47,10 @@ export async function secureGet(key: string): Promise<string | null> {
   if (await canUseSecureStore()) {
     return SecureStore.getItemAsync(key);
   }
+  const web = webStore();
+  if (web) {
+    return web.getItem(WEB_PREFIX + key);
+  }
   return memory.get(key) ?? null;
 }
 
@@ -38,10 +59,15 @@ export async function secureDelete(key: string): Promise<void> {
     await SecureStore.deleteItemAsync(key);
     return;
   }
+  const web = webStore();
+  if (web) {
+    web.removeItem(WEB_PREFIX + key);
+    return;
+  }
   memory.delete(key);
 }
 
-/** Reserved keys for later phases — do not store production secrets in mock mode. */
+/** Reserved keys — do not store production secrets in mock mode. */
 export const SecureKeys = {
   accessToken: 'wase.auth.accessToken',
   refreshToken: 'wase.auth.refreshToken',
