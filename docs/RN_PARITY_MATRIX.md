@@ -1,10 +1,10 @@
 # WaseWase 2.0 — Feature Parity Matrix
 
-Tip: `cursor/rn-phase5-parity-e87e` (Phase 5 on #34 / Phase 4 tip)
+Tip: `main` @ `dbd2e3e` (Formal L1–L4 landed). See also [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md) · [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md).
 
 | Area | Feature | RN status | Missing |
 |------|---------|-----------|---------|
-| Auth / Push | JWT + push-token Bearer | **done** | Expo Push delivery |
+| Auth / Push | JWT + push-token Bearer + registration seam | **done** (API) | Expo Push delivery (`expo-notifications` not installed) |
 | Home / social | feed, detail, like, reply, compose, follow, bookmark, quote | **done** | — |
 | DM 1:1 | inbox, chat, send, paging | **done** | share cards |
 | DM group | create, chat, requests accept/decline | **done** | in-room invite UI, delete msg |

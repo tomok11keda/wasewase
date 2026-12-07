@@ -13,6 +13,7 @@
     "cap:patch:ios": "node scripts/apply-admob-att-patch.js",
     "cap:firebase:plist": "node scripts/copy-google-service-info.js",
     "verify:ios-release-prep": "node scripts/verify_ios_release_prep.mjs",
+    "verify:rn": "npm --prefix mobile run verify:gate",
     "dev:iphone:api": "bash mobile/scripts/dev_iphone_api.sh",
     "dev:iphone:client": "WASE_EXPO_MODE=client bash mobile/scripts/dev_iphone_api.sh",
     "prepare:iphone-db": "python3 scripts/prepare_iphone_dev_db.py"
