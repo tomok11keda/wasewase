@@ -1,12 +1,12 @@
 # RN release gap review（Formal land 後）
 
-Accuracy basis: **`main` @ `dbd2e3e`**（PR #52/#53/#55/#56 merge commit 統合済み）。  
+Accuracy basis: **`main` @ `d220e24`**（#57/#58/#60 land 後。Formal L1–L4 は既に `dbd2e3e`）。  
 Agents do not operate physical iPhones; device rows remain open until a human checks them.
 
 | Tip | Ref | Notes |
 |-----|-----|-------|
-| **Current** | `main` `dbd2e3e` | Formal L1–L4 on main; migrations `0080→0086` |
-| Prior RN tip | `37fd9cf` | Pre-integration parity tip (historical) |
+| **Current** | `main` `d220e24` | #57 release-prep + #58 push + #60 FCM/verify on main |
+| Prior formal land | `dbd2e3e` | L1–L4; migrations `0080→0086` |
 | Phase 6 / one-click ancestors | `68b97a9` / `db15159` / `9682645` | Historical |
 
 Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md) · [`FORMAL_LAND_STACK.md`](./FORMAL_LAND_STACK.md) · [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
@@ -17,20 +17,20 @@ Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MAT
 
 | Decision | Verdict | Why |
 |----------|---------|-----|
-| **(a) RN code on `main`** | **DONE** | #52–#56 merged; leaf `0086_alter_user_options`. Feature flags default **OFF**. |
+| **(a) RN code on `main`** | **DONE** | #52–#56 + #57/#58/#60; leaf `0086_alter_user_options`. Feature flags default **OFF**. |
 | **(b) App Store RN cutover** (`com.wasewase.app`) | **NO-GO** | No Dev Build soak attested, no push delivery, Bundle ID still `.rn`, Capacitor remains live. |
-| **(c) Continue Dev Build validation** | **GO** | Use [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md); soak against **local/test** Django only. |
+| **(c) Continue Dev Build validation** | **GO** | Use [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md); soak against **local/test** Django only. |
 | **(d) Render production deploy + migrate** | **HUMAN GATE** | Auto-Deploy OFF; snapshot already taken. Deploy only when ops ready — **not** required to keep validating RN on local API. |
 
 ---
 
 ## P0 — blocks App Store cutover（main 統合後も残る）
 
-| ID | Gap | Status on `dbd2e3e` | Exit criteria |
-|----|-----|---------------------|---------------|
+| ID | Gap | Status on `d220e24` | Exit criteria |
+|----|-----|----------------------|---------------|
 | ~~P0-1~~ | Migration land onto `main` | **CLOSED** — `0081→0086` on main | — |
-| P0-2 | **Real-device Dev Build soak** | Open — no human checklist filled | Complete [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) on EAS Dev Build `.rn` |
-| P0-3 | **Push delivery (FCM on device)** | Partial — RNFirebase messaging + expo-notifications + `/api/push-token/` wired; **device delivery unproven**; needs `.rn` Google Services + new Dev Build | `npm run verify:iphone:once` soak; real push receive; see [`RN_PUSH.md`](./RN_PUSH.md) · [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) |
+| P0-2 | **Real-device Dev Build soak** | Open — no human checklist filled | Complete [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) on EAS Dev Build `.rn` |
+| P0-3 | **Push delivery (FCM on device)** | Partial — RNFirebase + expo-notifications + `/api/push-token/` on main; **Google Services 未配置**; **device delivery unproven** | Place `.rn` Firebase files → new Dev Build → receive+tap; see [`RN_PUSH.md`](./RN_PUSH.md) |
 | P0-4 | **SecureStore refresh soak (real sessions)** | Open — code+CI only | Kill/relaunch, rotation, overnight, 401 recovery on Dev Build |
 | P0-5 | **Bundle ID cutover** | Open — ship under `.rn` only | Rebuild deliberately as `com.wasewase.app` after approval |
 | P0-6 | **Rollback / Capacitor stays live** | Open as ops plan | Phased release; JWT flag off preferred; keep Capacitor installable |
