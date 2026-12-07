@@ -45,9 +45,18 @@ iOS/Android とも最終配送は FCM（iOS は FCM が APNs にブリッジ）�
 
 ## Development Build
 
-ネイティブ依存: `expo-notifications` + `@react-native-firebase/app` + `messaging` + `expo-build-properties` (`useFrameworks: dynamic`)。
+ネイティブ依存: `expo-notifications` + `@react-native-firebase/app` + `messaging` ^27 + `expo-build-properties` (`useFrameworks: 'dynamic'`)。
 
-1. `mobile/config/firebase/GoogleService-Info.plist` と `google-services.json` を配置（Bundle ID `com.wasewase.app.rn` 用）
+公式照合（RNFirebase v27 / Expo 58）:
+
+- Firebase Apple SDK は **SPM のみ** → iOS は **`useFrameworks: 'dynamic'` 必須**（static / `disableSPM` 不可）
+- Expo 側は `expo-build-properties` で設定（本リポ `app.config.ts` と一致）
+- 実機ビルド環境: Xcode **≥ 26.2**（firebase-ios-sdk 13.x）
+- iOS FCM: `registerDeviceForRemoteMessages` → `getToken()`（APNs→FCM）。Simulator では実 APNs 不可
+
+**現状ギャップ:** `mobile/config/firebase/` に `GoogleService-Info.plist` / `google-services.json` は **未配置**（README + `.gitignore` のみ）。無いビルドでは iOS FCM 登録はスキップされる。ネイティブビルド成功は未実施のため主張しない。
+
+1. Firebase ファイルを配置（Bundle ID `com.wasewase.app.rn`）+ APNs key を Firebase にリンク
 2. 人間が `eas build --profile development --platform ios`（エージェントは送信しない）
 3. 日常検証: `npm run verify:iphone:once`（[`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md)）
 
