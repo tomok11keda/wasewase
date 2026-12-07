@@ -19,9 +19,10 @@ import type { ExpoConfig, ConfigContext } from 'expo/config';
  *   the RN cutover.
  *
  * Push notifications:
- *   expo-notifications is NOT a dependency yet. Permission strings / APNs
- *   entitlement for the .rn bundle are a documented gap until push is
- *   planned for the Dev Client. Do not add heavy native deps in this phase.
+ *   expo-notifications is installed for permission + listeners + tap routing.
+ *   Device tokens POST to existing `/api/push-token/` (FCM-only; same as Cap).
+ *   iOS FCM tokens require Firebase native config for `.rn` (see docs/RN_PUSH.md).
+ *   Rebuild Development Build after changing this plugin — EAS submit is human-only.
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
   const apiBase =
@@ -54,15 +55,11 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // Standard HTTPS-only export compliance skip for App Store Connect / EAS.
     // No custom/non-exempt crypto beyond OS TLS.
     ITSAppUsesNonExemptEncryption: false,
+    UIBackgroundModes: ['remote-notification'],
   };
 
-  // expo-dev-client is for custom native builds. Expo Go preview uses
-  // `npx expo start --go` / `npm run start:go` and does not need the plugin
-  // active in that session — keep the plugin for EAS development profiles.
-  //
-  // Present plugins: SecureStore, Image Picker, Splash, Router, Dev Client.
-  // Missing (gap): expo-notifications — not in package.json; add only when
-  // push for .rn is scheduled.
+  // Present plugins: SecureStore, Image Picker, Splash, Router, Dev Client,
+  // Notifications (permission strings + APNs entitlement for .rn Dev Build).
   const plugins: ExpoConfig['plugins'] = [
     'expo-router',
     [
@@ -80,6 +77,16 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       {
         photosPermission:
           'わせわせが投稿用の写真をライブラリから選べるようにします。',
+      },
+    ],
+    [
+      'expo-notifications',
+      {
+        // Color only applies on Android notification icon tint.
+        color: '#891E2B',
+        defaultChannel: 'default',
+        // Keep remote notifications enabled so APNs entitlement is present on .rn.
+        enableBackgroundRemoteNotifications: true,
       },
     ],
   ];

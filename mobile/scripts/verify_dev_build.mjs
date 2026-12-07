@@ -14,7 +14,6 @@ test('bundleIdentifier is com.wasewase.app.rn only', () => {
   assert.match(cfg, /bundleIdentifier:\s*'com\.wasewase\.app\.rn'/);
   assert.doesNotMatch(cfg, /bundleIdentifier:\s*'com\.wasewase\.app'/);
   assert.match(cfg, /package:\s*'com\.wasewase\.app\.rn'/);
-  // Production App Store id must never appear as ios.bundleIdentifier value.
   assert.doesNotMatch(
     cfg,
     /ios:\s*\{[^}]*bundleIdentifier:\s*'com\.wasewase\.app'/s
@@ -24,8 +23,6 @@ test('bundleIdentifier is com.wasewase.app.rn only', () => {
 test('expo-dev-client is a dependency and a config plugin', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.dependencies['expo-dev-client']);
-  // SDK 58 uses 58.x packages — 6.x still ships RCTCxxBridge swizzles that
-  // fail against React Native 0.88 (legacy arch symbols removed).
   assert.match(pkg.dependencies['expo-dev-client'], /^~?58\./);
   assert.doesNotMatch(pkg.dependencies['expo-dev-client'], /^~?6\./);
   const cfg = read('app.config.ts');
@@ -43,12 +40,10 @@ test('eas development profile is device Dev Client', () => {
     eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK,
     'false'
   );
-  // Accidental production RN builds must not bake a live prod API URL.
   assert.equal(
     eas.build.production.env.EXPO_PUBLIC_API_BASE_URL,
     undefined
   );
-  // No EAS Update channel until OTA is explicitly enabled.
   assert.equal(eas.build.development.channel, undefined);
   assert.equal(
     eas.build.development.env.EXPO_PUBLIC_EAS_PROJECT_ID,
@@ -96,13 +91,12 @@ test('dev build docs and scripts exist', () => {
   assert.match(sh, /REFUSING/);
 });
 
-test('expo-notifications not silently required (gap is documented)', () => {
+test('expo-notifications is required for RN push (rebuild Dev Build)', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.dependencies['expo-notifications'], undefined);
+  assert.match(pkg.dependencies['expo-notifications'], /^~?58\./);
   const cfg = read('app.config.ts');
-  // Documented as a gap in comments / docs — must not be a real plugin entry.
-  assert.match(cfg, /expo-notifications/);
-  assert.doesNotMatch(cfg, /['"]expo-notifications['"]/);
+  assert.match(cfg, /'expo-notifications'/);
+  assert.ok(existsSync(join(repo, 'docs/RN_PUSH.md')));
 });
 
 console.log('dev build verify OK');
