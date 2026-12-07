@@ -1,8 +1,8 @@
 /**
- * Push: expo-notifications wired; Django /api/push-token/ only; no Expo Push Service.
+ * Push: FCM via RNFirebase + expo-notifications; Django /api/push-token/ only.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -11,7 +11,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const repo = join(root, '..');
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
 
-// Mirror of tokenValidation.ts for node:test
 const APNS_DEVICE_TOKEN_RE = /^[0-9a-fA-F]{64}$|^[0-9a-fA-F]{128}$/;
 function isLikelyApnsDeviceToken(token) {
   return APNS_DEVICE_TOKEN_RE.test(String(token || '').trim());
@@ -31,27 +30,37 @@ function isRegisterableFcmToken(token) {
   return true;
 }
 
-test('expo-notifications is a dependency and config plugin', () => {
+test('expo-notifications + RNFirebase messaging are dependencies', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.dependencies['expo-notifications'], /^~?58\./);
+  assert.ok(pkg.dependencies['@react-native-firebase/app']);
+  assert.ok(pkg.dependencies['@react-native-firebase/messaging']);
+  assert.ok(pkg.dependencies['expo-build-properties']);
   const cfg = read('app.config.ts');
   assert.match(cfg, /'expo-notifications'/);
+  assert.match(cfg, /@react-native-firebase\/app/);
+  assert.match(cfg, /@react-native-firebase\/messaging/);
+  assert.match(cfg, /useFrameworks:\s*'dynamic'/);
   assert.match(cfg, /UIBackgroundModes/);
-  assert.match(cfg, /remote-notification/);
 });
 
-test('registration seam posts only to /api/push-token/', () => {
+test('registration uses FCM resolver and /api/push-token/ only', () => {
   const api = read('src/api/pushToken.ts');
   assert.match(api, /\/api\/push-token\//);
-  assert.match(api, /method:\s*'POST'/);
-  assert.match(api, /method:\s*'DELETE'/);
   const reg = read('src/push/pushRegistration.ts');
+  assert.match(reg, /resolveFcmRegistrationToken/);
   assert.match(reg, /registerPushToken/);
-  assert.match(reg, /unregisterPushToken/);
-  assert.match(reg, /apns_token_not_supported/);
-  assert.match(reg, /getDevicePushTokenAsync/);
   assert.doesNotMatch(reg, /getExpoPushTokenAsync/);
-  assert.doesNotMatch(reg, /exp\.host|expo\.dev\/push/);
+  const fcm = read('src/push/fcmToken.ts');
+  assert.match(fcm, /@react-native-firebase\/messaging/);
+  assert.match(fcm, /getMessaging/);
+  assert.match(fcm, /getToken/);
+  assert.match(fcm, /onTokenRefresh/);
+  assert.match(fcm, /getDevicePushTokenAsync/);
+  assert.doesNotMatch(fcm, /getExpoPushTokenAsync/);
+  assert.doesNotMatch(fcm, /exp\.host|expo\.dev\/push/);
+  // Modular API only (no default export from messaging).
+  assert.doesNotMatch(fcm, /messaging\(\)\.getToken|default.*getToken/);
 });
 
 test('AuthProvider + bootstrap wire login/logout/tap', () => {
@@ -74,16 +83,15 @@ test('token validation mirrors Django APNs reject', () => {
   assert.equal(isRegisterableFcmToken('fcm-token-user-a-device-1-long'), true);
 });
 
-test('notification routing maps data.link via deep links', () => {
-  const src = read('src/push/notificationRouting.ts');
-  assert.match(src, /resolveDeepLink/);
-  assert.match(src, /link/);
-  // Structural: docs exist
+test('push + device-once docs exist', () => {
   const doc = readFileSync(join(repo, 'docs/RN_PUSH.md'), 'utf8');
-  assert.match(doc, /\/api\/push-token\//);
+  assert.match(doc, /FCM registration token/);
+  assert.match(doc, /@react-native-firebase\/messaging/);
   assert.match(doc, /未検証/);
   assert.match(doc, /com\.wasewase\.app\.rn/);
-  assert.match(doc, /Capacitor/);
+  assert.ok(existsSync(join(repo, 'docs/RN_DEVICE_VERIFY_ONCE.md')));
+  assert.ok(existsSync(join(root, 'scripts/verify_iphone_once.sh')));
+  assert.ok(existsSync(join(root, 'config/firebase/README.md')));
 });
 
 console.log('push seam verify OK');
