@@ -212,7 +212,7 @@ export default function HomeScreen() {
   }, [status]);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <View style={styles.headerTitles}>
