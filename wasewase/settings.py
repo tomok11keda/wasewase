@@ -616,6 +616,19 @@ WASE_SPONSOR_ADS_ENABLED = env.bool("WASE_SPONSOR_ADS_ENABLED", default=False)
 # Production must set WASE_JWT_SIGNING_KEY independently of SECRET_KEY.
 # ---------------------------------------------------------------------------
 WASE_NATIVE_JWT_AUTH_ENABLED = env.bool("WASE_NATIVE_JWT_AUTH_ENABLED", default=False)
+
+# OfficialClass student UI (Capacitor timetable "公式から選ぶ"). Default OFF.
+WASE_OFFICIAL_CLASS_STUDENT_UI = env.bool(
+    "WASE_OFFICIAL_CLASS_STUDENT_UI",
+    default=False,
+)
+_OFFICIAL_PILOT_SCHOOLS_RAW = env.str(
+    "WASE_OFFICIAL_CLASS_PILOT_SCHOOLS",
+    default="商学部",
+)
+WASE_OFFICIAL_CLASS_PILOT_SCHOOLS = [
+    s.strip() for s in _OFFICIAL_PILOT_SCHOOLS_RAW.split(",") if s.strip()
+]
 WASE_JWT_SIGNING_KEY = _env("WASE_JWT_SIGNING_KEY")
 WASE_JWT_ACCESS_TTL_SECONDS = env.int("WASE_JWT_ACCESS_TTL_SECONDS", default=900)
 WASE_JWT_REFRESH_TTL_SECONDS = env.int(
