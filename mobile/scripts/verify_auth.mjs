@@ -82,8 +82,14 @@ test('auth sources and login screen exist', () => {
   }
   assert.match(read('src/providers/AppProviders.tsx'), /AuthProvider/);
   assert.match(read('src/api/config.ts'), /authMode:\s*'token'/);
-  assert.match(read('src/api/config.ts'), /allowLiveNetwork:\s*false/);
-  assert.match(read('src/api/config.ts'), /useNativeAuthMock:\s*true/);
+  assert.match(
+    read('src/api/config.ts'),
+    /envFlag\('EXPO_PUBLIC_ALLOW_LIVE_NETWORK',\s*false\)/
+  );
+  assert.match(
+    read('src/api/config.ts'),
+    /envFlag\('EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK',\s*true\)/
+  );
 });
 
 test('mock login success and invalid credentials', () => {

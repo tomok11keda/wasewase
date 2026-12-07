@@ -15,6 +15,8 @@ export default function TabLayout() {
         tabBarActiveTintColor: palette.tint,
         tabBarInactiveTintColor: palette.tabIconDefault,
         headerShown: useClientOnlyValue(false, true),
+        // Keep Home FlashList scroll position when switching tabs.
+        freezeOnBlur: true,
         tabBarStyle: {
           backgroundColor: palette.surface,
           borderTopColor: palette.border,
