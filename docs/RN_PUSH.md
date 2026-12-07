@@ -69,6 +69,15 @@ iOS/Android とも最終配送は FCM（iOS は FCM が APNs にブリッジ）�
 **未検証（成功扱いしない）。** 登録・ルーティングの自動化のみグリーン。  
 配送には: 新 Dev Build、端末許可、ローカル/テスト Django の `PUSH_NOTIFICATIONS_ENABLED` + Firebase Admin 資格情報。
 
+隔離 E2E 手順・監査表・Mac 1 コマンドトンネル: [`RN_PUSH_E2E.md`](./RN_PUSH_E2E.md)
+
+```bash
+python3 scripts/doctor_push_dev.py
+# after iPhone registered FCM on disposable sqlite:
+python manage.py send_dev_push_probe --email demo@waseda.jp          # dry-run
+python manage.py send_dev_push_probe --email demo@waseda.jp --send   # FCM once
+```
+
 ## Capacitor への影響
 
 なし。別 Bundle ID。SPA / `capacitor_native.js` 未変更。
