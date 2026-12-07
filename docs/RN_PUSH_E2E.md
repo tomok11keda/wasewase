@@ -47,23 +47,40 @@ python manage.py send_dev_push_probe --email demo@waseda.jp --send
 拒否条件: `DEBUG=False` / `DATABASE_URL` / Render hostname / allowlist 外メール。  
 ログは token 先頭 8 文字のみ。
 
-## Mac 1 コマンド（トンネル + ALLOWED_HOSTS）
-
-Campus Wi-Fi 等で LAN 不通のとき:
+## Mac 最短（実配送準備 + トンネル）
 
 ```bash
+# 0) 既存 Admin JSON を git 外に置く（新規キーは既存が無いときだけ）
+export FIREBASE_CREDENTIALS_PATH=$HOME/.secrets/wasewase-firebase-admin.json
+export PUSH_NOTIFICATIONS_ENABLED=1
+
 cd mobile
-WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:iphone:once
+# 1) doctor → 隔離 Django +（任意）API/Metro tunnel → Dev Client
+WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:push:delivery
 ```
 
-挙動:
+別ターミナル（同じ資格情報・同じ `.data/iphone-dev.sqlite3`）:
 
-1. 隔離 SQLite Django 起動（JWT ON）
-2. `cloudflared` Quick Tunnel → `127.0.0.1:8000`
-3. URL を `mobile/.env.local` の `EXPO_PUBLIC_API_BASE_URL` に書込
-4. `WASE_DEV_TUNNEL_HOSTS=1` → DEBUG のみ `.trycloudflare.com` 等を ALLOWED_HOSTS に追加（`*` は本番禁止のまま）
-5. Expo Dev Client（Metro tunnel 任意）
-6. Ctrl-C / 終了で Django + cloudflared を trap 停止（`npm run stop:iphone:dev` でも可）
+```bash
+cd <repo>
+unset DATABASE_URL
+export DJANGO_DEBUG=1 DATABASE_PATH=.data/iphone-dev.sqlite3
+export PUSH_NOTIFICATIONS_ENABLED=1
+export FIREBASE_CREDENTIALS_PATH=$HOME/.secrets/wasewase-firebase-admin.json
+npm run doctor:push
+# iPhone が登録したあと:
+npm run probe:push          # dry-run
+npm run probe:push:send     # 1 通だけ FCM
+```
+
+`verify:push:delivery` の中身:
+
+1. 本番 API/DB 拒否 + doctor
+2. 隔離 SQLite Django 起動（JWT ON）+ Firebase env を渡す
+3. `WASE_START_API_TUNNEL=1` なら cloudflared → `.env.local` 同期
+4. `WASE_DEV_TUNNEL_HOSTS=1` → DEBUG のみ `.trycloudflare.com` 等（本番 `*` 禁止）
+5. Expo Dev Client
+6. Ctrl-C / `npm run stop:iphone:dev` で Django + cloudflared 停止
 
 本番 `wasewase.onrender.com` / `wasewase.com` は API base として拒否。
 

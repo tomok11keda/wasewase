@@ -9,12 +9,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { brand, spacing, typography } from '@/constants/theme';
 import { apiConfig } from '@/src/api/config';
+import { getLastRegisteredPushToken } from '@/src/push/pushRegistration';
 
 type Props = {
   requestCount?: number;
   postCount?: number;
   authStatus?: string;
 };
+
+function tokenPrefix(token: string | null): string {
+  if (!token) return 'none';
+  if (token.length <= 12) return '***';
+  return `${token.slice(0, 8)}…`;
+}
 
 function isDevOverlayEnabled(): boolean {
   const extra = Constants.expoConfig?.extra as
@@ -38,10 +45,16 @@ export function DevDiagnostics({
   const [open, setOpen] = useState(false);
   const [mountedAt] = useState(() => Date.now());
   const [now, setNow] = useState(Date.now());
+  const [pushPrefix, setPushPrefix] = useState('none');
 
   useEffect(() => {
     if (!open) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const tick = () => {
+      setNow(Date.now());
+      setPushPrefix(tokenPrefix(getLastRegisteredPushToken()));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
     return () => clearInterval(id);
   }, [open]);
 
@@ -67,12 +80,16 @@ export function DevDiagnostics({
             {String(apiConfig.useNativeAuthMock)}
           </Text>
           <Text style={styles.line}>auth: {authStatus}</Text>
+          <Text style={styles.line}>pushFcmPrefix: {pushPrefix}</Text>
           <Text style={styles.line}>
             feed posts={postCount} netReq={requestCount}
           </Text>
           <Text style={styles.line}>overlay uptime={uptimeSec}s</Text>
           <Text style={styles.note}>
             ※ FPS/初回描画msは実機 Instruments で計測（ここでは未計測）
+          </Text>
+          <Text style={styles.note}>
+            ※ push は先頭8文字のみ（全文は出さない）
           </Text>
         </View>
       ) : null}
