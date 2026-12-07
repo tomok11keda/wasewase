@@ -67,7 +67,6 @@ test('course detail wires enroll / talk / review UI', () => {
   const detail = read('app/courses/[id].tsx');
   assert.match(detail, /enrollCourseOffering/);
   assert.match(detail, /unenrollCourseOffering/);
-  assert.match(detail, /openCourseTalk/);
   assert.match(detail, /postCourseReview/);
   assert.match(detail, /履修する|履修を解除/);
   assert.match(detail, /授業トーク/);
@@ -75,7 +74,10 @@ test('course detail wires enroll / talk / review UI', () => {
   assert.match(detail, /overall_rating/);
   assert.match(detail, /difficulty_rating/);
   assert.match(detail, /timetableSlots/);
-  assert.match(detail, /\/courses\/talk\/\$\{/);
+  // Cap parity: detail navigates to offering-scoped /courses/[id]/talk entry.
+  assert.match(detail, /pathname:\s*'\/courses\/\[id\]\/talk'/);
+  const talkEntry = read('app/courses/[id]/talk.tsx');
+  assert.match(talkEntry, /openCourseTalk/);
 });
 
 test('course talk chat screen mirrors DM patterns', () => {

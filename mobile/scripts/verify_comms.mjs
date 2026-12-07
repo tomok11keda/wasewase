@@ -66,7 +66,7 @@ test('comms screens and stack wiring', () => {
   assert.match(inbox, /fetchDmInbox/);
   assert.match(inbox, /tab.*all|すべて/);
   assert.match(inbox, /RefreshControl/);
-  assert.match(inbox, /\/dm\/\$\{/);
+  assert.match(inbox, /pathname:\s*'\/dm\/\[roomId\]'|\/dm\/\$\{/);
 
   const room = read('app/dm/[roomId].tsx');
   assert.match(room, /FlatList|FlashList/);

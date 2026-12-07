@@ -10,7 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Href } from 'expo-router';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { fetchDmInbox, fetchMessageRequests } from '@/src/api/dm';
@@ -21,6 +21,7 @@ import type {
 } from '@/src/api/dmTypes';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { StackScreen } from '@/src/ui/StackScreen';
 
 const SEGMENTS: { key: DmInboxSegment; label: string }[] = [
   { key: 'all', label: 'すべて' },
@@ -29,26 +30,47 @@ const SEGMENTS: { key: DmInboxSegment; label: string }[] = [
   { key: 'requests', label: 'リクエスト' },
 ];
 
-function conversationHref(item: InboxItem): string {
+/** Cap spa_path → typed Expo Router href (course talk must not go to /dm/:room). */
+export function conversationHref(item: InboxItem): Href {
   if (item.kind === 'group' || item.kind === 'group_invite') {
-    return `/dm/groups/${item.room_id}`;
+    return {
+      pathname: '/dm/groups/[roomId]',
+      params: { roomId: String(item.room_id) },
+    };
   }
   if (item.spa_path?.startsWith('/dm/groups/')) {
-    return item.spa_path;
+    const m = /^\/dm\/groups\/(\d+)/.exec(item.spa_path.split('?')[0]);
+    if (m) {
+      return { pathname: '/dm/groups/[roomId]', params: { roomId: m[1] } };
+    }
   }
-  // Course talk inbox rows use spa_path like `/courses/<offeringId>/talk?...`
+  // Course talk inbox rows: spa_path `/courses/<offeringId>/talk?...` or offering_id
   if (item.kind === 'course' || item.spa_path?.startsWith('/courses/')) {
     const path = (item.spa_path || '').split('?')[0];
     const m = /^\/courses\/(\d+)\/talk\/?$/.exec(path);
-    if (m) return `/courses/${m[1]}/talk`;
-    if (item.room_id) return `/courses/talk/${item.room_id}`;
+    const offeringId = m?.[1] || (item.offering_id ? String(item.offering_id) : '');
+    if (offeringId) {
+      return { pathname: '/courses/[id]/talk', params: { id: offeringId } };
+    }
+    if (item.room_id) {
+      return {
+        pathname: '/courses/talk/[roomId]',
+        params: { roomId: String(item.room_id) },
+      };
+    }
   }
   if (item.kind === 'trade' || item.spa_path?.startsWith('/flea/chats/')) {
     const path = (item.spa_path || '').split('?')[0];
-    if (path.startsWith('/flea/chats/')) return path;
-    if (item.room_id) return `/flea/chats/${item.room_id}`;
+    const m = /^\/flea\/chats\/(\d+)/.exec(path);
+    const roomId = m?.[1] || (item.room_id ? String(item.room_id) : '');
+    if (roomId) {
+      return { pathname: '/flea/chats/[roomId]', params: { roomId } };
+    }
   }
-  return `/dm/${item.room_id}`;
+  return {
+    pathname: '/dm/[roomId]',
+    params: { roomId: String(item.room_id) },
+  };
 }
 
 function filterBySegment(
@@ -120,7 +142,7 @@ export default function DmInboxScreen() {
     return (
       <Pressable
         style={styles.row}
-        onPress={() => router.push(conversationHref(item) as never)}
+        onPress={() => router.push(conversationHref(item))}
         accessibilityRole="button"
         accessibilityLabel={`${item.display_name}との会話`}
       >
@@ -192,7 +214,7 @@ export default function DmInboxScreen() {
 
   if (status !== 'authenticated') {
     return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <StackScreen>
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>ログインが必要です</Text>
           <Text style={styles.hint}>メッセージを見るにはログインしてください</Text>
@@ -200,7 +222,7 @@ export default function DmInboxScreen() {
             <Text style={styles.retryText}>ログイン</Text>
           </Pressable>
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
@@ -338,13 +360,13 @@ export default function DmInboxScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <Stack.Screen
         options={{
           title: 'メッセージ',
           headerRight: () => (
             <Pressable
-              onPress={() => router.push('/dm/groups/new' as never)}
+              onPress={() => router.push('/dm/groups/new')}
               hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="グループ作成"
@@ -379,12 +401,11 @@ export default function DmInboxScreen() {
         })}
       </View>
       {body}
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: brand.canvas },
   headerAction: {
     ...typography.meta,
     color: brand.wine,

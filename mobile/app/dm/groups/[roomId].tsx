@@ -12,7 +12,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import {
@@ -25,6 +24,7 @@ import {
 import type { ChatMessage, GroupRoomDetail } from '@/src/api/dmTypes';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { StackScreen, useStackKeyboardOffset } from '@/src/ui/StackScreen';
 
 type GroupRoomCache = {
   room: GroupRoomDetail;
@@ -39,6 +39,7 @@ function messageKey(m: ChatMessage): string {
 }
 
 export default function GroupRoomScreen() {
+  const keyboardOffset = useStackKeyboardOffset();
   const rawId = useLocalSearchParams<{ roomId: string }>().roomId;
   const roomId = Number(rawId);
   const { me, status } = useAuth();
@@ -319,20 +320,20 @@ export default function GroupRoomScreen() {
 
   if (!Number.isFinite(roomId) || roomId <= 0) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <StackScreen>
         <Text style={styles.error}>ルームIDが不正です</Text>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   if (status !== 'authenticated') {
     return (
-      <SafeAreaView style={styles.safe}>
+      <StackScreen>
         <Stack.Screen options={{ title: 'グループ' }} />
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>ログインが必要です</Text>
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
@@ -340,7 +341,7 @@ export default function GroupRoomScreen() {
   const memberCount = roomQuery.data?.room.member_count ?? 0;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <Stack.Screen
         options={{
           title: roomName,
@@ -350,7 +351,7 @@ export default function GroupRoomScreen() {
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={88}
+        keyboardVerticalOffset={keyboardOffset}
       >
         {roomQuery.isPending && messages.length === 0 && !pendingInvite ? (
           <View style={styles.center}>
@@ -484,7 +485,7 @@ export default function GroupRoomScreen() {
           </View>
         ) : null}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 

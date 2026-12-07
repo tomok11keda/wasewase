@@ -10,8 +10,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import {
   fetchNotifications,
@@ -22,6 +20,7 @@ import {
 import type { NotificationItem } from '@/src/api/notificationTypes';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { StackScreen } from '@/src/ui/StackScreen';
 
 function formatRelative(iso: string): string {
   const t = new Date(iso).getTime();
@@ -114,7 +113,7 @@ export default function NotificationsScreen() {
 
   if (status !== 'authenticated') {
     return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <StackScreen>
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>ログインが必要です</Text>
           <Text style={styles.hint}>通知を見るにはログインしてください</Text>
@@ -122,7 +121,7 @@ export default function NotificationsScreen() {
             <Text style={styles.retryText}>ログイン</Text>
           </Pressable>
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
@@ -169,7 +168,7 @@ export default function NotificationsScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <View style={styles.toolbar}>
         <Text style={styles.toolbarMeta}>
           {unread > 0 ? `未読 ${unread}件` : 'すべて既読'}
@@ -183,12 +182,11 @@ export default function NotificationsScreen() {
         </Pressable>
       </View>
       {body}
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: brand.canvas },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
