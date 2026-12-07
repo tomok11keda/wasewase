@@ -169,8 +169,14 @@ export async function ensurePushRegistration(): Promise<PushRegistrationResult> 
 
 /**
  * Best-effort unregister. Uses last in-process token, or resolves current FCM token.
+ * Prefer passing `signal` from logout so DELETE can abort on timeout.
  */
-export async function ensurePushUnregister(): Promise<PushRegistrationResult> {
+export async function ensurePushUnregister(options?: {
+  signal?: AbortSignal;
+}): Promise<PushRegistrationResult> {
+  if (options?.signal?.aborted) {
+    return { status: 'error', message: 'aborted' };
+  }
   let token = lastToken;
   if (!token) {
     const resolved = await resolveFcmRegistrationToken();
@@ -180,7 +186,7 @@ export async function ensurePushUnregister(): Promise<PushRegistrationResult> {
     return { status: 'skipped', reason: 'no_token' };
   }
   try {
-    await unregisterPushToken(token);
+    await unregisterPushToken(token, { signal: options?.signal });
     if (lastToken === token) lastToken = null;
     return { status: 'unregistered' };
   } catch (err) {

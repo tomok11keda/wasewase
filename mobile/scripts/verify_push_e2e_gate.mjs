@@ -27,9 +27,10 @@ test('RN registers FCM only — not Expo Push Token API', () => {
 
 test('logout unregisters; bootstrap wires tap + auth register', () => {
   const auth = read('mobile/src/auth/AuthProvider.tsx');
-  assert.match(auth, /await ensurePushUnregister\(\)/);
+  assert.match(auth, /ensurePushUnregister\(\{\s*signal:/);
+  assert.match(auth, /push_unregister_timeout|AbortController/);
   const logoutIdx = auth.indexOf('const logout');
-  const unregisterIdx = auth.indexOf('await ensurePushUnregister()', logoutIdx);
+  const unregisterIdx = auth.indexOf('ensurePushUnregister', logoutIdx);
   const clearIdx = auth.indexOf('await clearTokens()', logoutIdx);
   assert.ok(logoutIdx >= 0 && unregisterIdx > logoutIdx);
   assert.ok(clearIdx > unregisterIdx, 'unregister must run before clearTokens');
@@ -37,6 +38,17 @@ test('logout unregisters; bootstrap wires tap + auth register', () => {
   assert.match(boot, /addNotificationResponseReceivedListener/);
   assert.match(boot, /ensurePushRegistration/);
   assert.match(boot, /getLastNotificationResponseAsync/);
+});
+
+test('logout unregister is bounded and best-effort', () => {
+  const auth = read('mobile/src/auth/AuthProvider.tsx');
+  assert.match(auth, /4000/);
+  assert.match(auth, /clearTimeout\(unregisterTimer\)/);
+  assert.match(auth, /Best-effort unregister/);
+  const reg = read('mobile/src/push/pushRegistration.ts');
+  assert.match(reg, /signal\?: AbortSignal/);
+  const api = read('mobile/src/api/pushToken.ts');
+  assert.match(api, /signal: options\?\.signal/);
 });
 
 test('Django push API + Cap-compatible contract retained', () => {

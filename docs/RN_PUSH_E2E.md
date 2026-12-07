@@ -22,7 +22,7 @@
 **Bundle ID:** `com.wasewase.app.rn`（Cap `com.wasewase.app` と分離）。
 
 **既知ギャップ（コード）:**
-- ログアウト解除は JWT クリア前に `await ensurePushUnregister()`（Bearer 401 レース対策済み）
+- ログアウト解除は JWT クリア前に `ensurePushUnregister`（Bearer 401 レース対策）。4s Abort/timeout 後も必ずローカル logout 継続
 - RNFirebase `onMessage` / `setBackgroundMessageHandler` は未配線。Django は notification+data を送るため OS/expo 表示に依存。data-only は 実機未検証
 - `aps-environment` は development 固定（Store 切替時に要変更）
 

@@ -150,11 +150,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Best-effort server revoke; always clear local.
     }
     // Await DELETE /api/push-token/ while Bearer JWT is still available.
-    // Fire-and-forget before clearTokens raced to 401 and left DevicePushToken rows.
+    // Bound wait so hung FCM/native or network never blocks local logout.
+    const unregisterAbort = new AbortController();
+    const unregisterTimer = setTimeout(() => unregisterAbort.abort(), 4000);
     try {
-      await ensurePushUnregister();
+      await Promise.race([
+        ensurePushUnregister({ signal: unregisterAbort.signal }),
+        new Promise<never>((_, reject) => {
+          unregisterAbort.signal.addEventListener(
+            'abort',
+            () => reject(new Error('push_unregister_timeout')),
+            { once: true }
+          );
+        }),
+      ]);
     } catch {
-      // Best-effort unregister; always clear local session.
+      // Best-effort unregister (fail/timeout); always clear local session.
+    } finally {
+      clearTimeout(unregisterTimer);
     }
     await clearTokens();
     setMemoryAccessToken(null);
