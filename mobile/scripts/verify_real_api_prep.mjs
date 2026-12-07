@@ -14,9 +14,43 @@ test('real API smoke script blocks production hosts', () => {
   assert.match(src, /REAL_API_SMOKE_OK/);
   assert.match(src, /native\/auth\/login/);
   assert.match(src, /native\/auth\/refresh/);
-  assert.match(src, /RELOGIN/);
-  assert.match(src, /COMPOSE/);
+  assert.match(src, /AUTH_RELOGIN|RELOGIN/);
+  assert.match(src, /HOME_COMPOSE|COMPOSE/);
+  assert.match(src, /CALENDAR_CREATE/);
+  assert.match(src, /TIMETABLE_SAVE/);
+  assert.match(src, /AUTH_LOGIN_BAD_PASSWORD/);
   assert.match(src, /実機待ち/);
+  assert.match(src, /trycloudflare|ALLOW_DEV_TUNNEL/);
+});
+
+test('api config allowlists optional ephemeral Django tunnels only', () => {
+  const cfg = read('src/api/config.ts');
+  assert.match(cfg, /EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API/);
+  assert.match(cfg, /trycloudflare\.com/);
+  assert.match(cfg, /wasewase\.onrender\.com/);
+});
+
+test('live flea createListing requires image before multipart POST', () => {
+  const flea = read('src/api/flea.ts');
+  assert.match(flea, /画像は必須|validation_failed/);
+  assert.match(flea, /if \(!input\.image\?\.uri\)/);
+});
+
+test('dev seed includes a course offering for discover smoke', () => {
+  const seed = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../../scripts/seed_dev_synthetic_data.py'),
+    'utf8'
+  );
+  assert.match(seed, /CourseOffering/);
+  assert.match(seed, /CourseReview/);
+  assert.match(seed, /COURSE_OFFERING_ID/);
+});
+
+test('verify:iphone:once documents tunnel vs API', () => {
+  const once = read('scripts/verify_iphone_once.sh');
+  assert.match(once, /WASE_EXPO_TUNNEL/);
+  assert.match(once, /WASE_API_PUBLIC_BASE/);
+  assert.match(once, /Tunnel only carries Metro|Metro \(JS\/HMR\) only|Metro TUNNEL/i);
 });
 
 test('iphone django helper prefers phase5/phase4 tips', () => {

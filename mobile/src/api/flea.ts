@@ -65,6 +65,13 @@ export async function createListing(
   if (useMock()) {
     return mockCreateListing(input);
   }
+  if (!input.image?.uri) {
+    throw Object.assign(new Error('validation_failed'), {
+      status: 400,
+      code: 'validation_failed',
+      message: '画像は必須です',
+    });
+  }
   const form = new FormData();
   form.append('name', input.name);
   form.append('price', String(input.price));
@@ -73,13 +80,11 @@ export async function createListing(
   if (input.course_name) form.append('course_name', input.course_name);
   if (input.professor_name) form.append('professor_name', input.professor_name);
   if (input.faculty) form.append('faculty', input.faculty);
-  if (input.image?.uri) {
-    form.append('image', {
-      uri: input.image.uri,
-      name: input.image.name || 'product.jpg',
-      type: input.image.type || 'image/jpeg',
-    } as unknown as Blob);
-  }
+  form.append('image', {
+    uri: input.image.uri,
+    name: input.image.name || 'product.jpg',
+    type: input.image.type || 'image/jpeg',
+  } as unknown as Blob);
   return apiRequest<{ ok: true; product: FleaProductCard }>({
     method: 'POST',
     path: '/api/v1/flea/products/',

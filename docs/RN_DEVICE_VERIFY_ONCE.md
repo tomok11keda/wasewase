@@ -1,10 +1,10 @@
 # iPhone 実機検証 — ワンショット手順
 
-目的: **コマンド連打なし**で、1 回の Development Build で主要タブ + Push 登録を検証する。
+目的: **コマンド連打なし**で、1 回の Development Build で主要タブ + 実 API + Push 登録を検証する。
 
 Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** の人間作業。
 
-基準 tip: `main` @ `50b0941`（typed routes #62 land 後）
+基準 tip: `main` @ `7a3bfe6`（#64 tab gap + calendar land 後）
 
 ---
 
@@ -14,7 +14,6 @@ Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** �
    `mobile/config/firebase/GoogleService-Info.plist` と  
    `mobile/config/firebase/google-services.json` を置く（Git には入れない）。  
    APNs Auth Key を Firebase iOS アプリにリンクする。  
-   その後アーカイブに載ることを確認（中身は表示しない）:
    ```bash
    cd mobile && npm run verify:eas-firebase-archive
    ```
@@ -26,8 +25,8 @@ Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** �
    eas build --profile development --platform ios
    ```  
    ビルドを実機に入れて「わせわせ Dev」を開く。  
-   **要件:** Xcode **≥ 26.2**（RNFirebase v27 / firebase-ios-sdk 13.x）、実機のみ（Simulator では APNs 不可）。
-3. **日常検証 1 コマンド**（同一 Wi‑Fi の Mac）  
+   **要件:** Xcode **≥ 26.2**（RNFirebase v27 / firebase-ios-sdk 13.x）、実機のみ。
+3. **日常検証 1 コマンド**（Mac）  
    ```bash
    npm run verify:iphone:once
    ```  
@@ -35,15 +34,42 @@ Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** �
 
 ---
 
-## 0. 前提メモ（ステップ 1–2 の詳細）
+## Expo Tunnel と Django API（重要）
 
-- Bundle / package は **`com.wasewase.app.rn`**（本番 Capacitor `com.wasewase.app` と分離）
-- `app.config.ts` は Google Services があるときだけ `googleServicesFile` を載せる（CI はシークレット無し）
-- `expo-build-properties` → `ios.useFrameworks: 'dynamic'`（RNFirebase v27 SPM 必須・公式どおり）
-- iOS FCM: `registerDeviceForRemoteMessages` → `getToken()`（`fcmToken.ts`）
+| 経路 | 何が届くか | 大学 Wi‑Fi でよくある結果 |
+|------|------------|---------------------------|
+| Expo `--tunnel` | **Metro だけ**（JS / HMR） | アプリは起動するが API は失敗しがち |
+| LAN `http://192.168.x.x:8000` | Django 実 API | 同一 Wi‑Fi かつ AP isolation 無しなら本線 |
+| Django 用 ephemeral tunnel | Django だけを安全に公開 | キャンパス Wi‑Fi 向け代替 |
+
+**Tunnel ≠ API。** Metro が繋がっても `EXPO_PUBLIC_API_BASE_URL` へ届かなければログインは失敗します。
+
+### キャンパス Wi‑Fi 向け（任意）
+
+別ターミナルでローカル Django だけをトンネルし、本番ドメインは使わない:
+
+```bash
+# Terminal A — after verify:iphone:once started Django, or manually:
+cloudflared tunnel --url http://127.0.0.1:8000
+# → https://xxxx.trycloudflare.com
+
+# Terminal B
+WASE_API_PUBLIC_BASE=https://xxxx.trycloudflare.com \
+EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API=1 \
+WASE_EXPO_TUNNEL=1 \
+npm run verify:iphone:once
+```
+
+`EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API=1` は `*.trycloudflare.com` / `*.ngrok*` / `*.loca.lt` のみ許可し、`wasewase.onrender.com` は拒否します。
+
+---
+
+## 0. 前提メモ
+
+- Bundle / package は **`com.wasewase.app.rn`**
+- 使い捨て SQLite: `.data/iphone-dev.sqlite3`（`DATABASE_URL` があると拒否）
+- JWT ON / Browse gate OFF
 - Capacitor 本番は変更しない
-
-これ以降の日常検証は **ステップ 3 だけ**。
 
 ---
 
@@ -51,30 +77,46 @@ Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** �
 
 ```bash
 npm run verify:iphone:once
+# Metro tunnel:
+WASE_EXPO_TUNNEL=1 npm run verify:iphone:once
 ```
 
-- 開発 SQLite 準備 + migrate + demo ユーザー
-- Django `0.0.0.0:8000`（JWT ON / Browse gate OFF）
-- `mobile/.env.local` に LAN API を書く
-- Metro Dev Client（LAN）起動
-- Firebase ファイルが無い場合は **WARN のみ**（登録スキップ想定）
+- 開発 SQLite 準備 + migrate + demo / buddy ユーザー
+- Django `0.0.0.0:8000`
+- `mobile/.env.local` に API base を書く
+- **実 API smoke**（`scripts/smoke_real_api.mjs`）を 127.0.0.1 に対して実行
+- Metro Dev Client（LAN または `--tunnel`）
+- Firebase ファイルが無い場合は WARN のみ
 
 止める: Terminal で Ctrl+C（子プロセス掃除）
 
+HTTP smoke だけ先に回す:
+
+```bash
+# Django 起動後
+cd mobile
+EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000 npm run smoke:real-api
+```
+
 ---
 
-## 2. 1回の Build で見るチェックリスト
+## 2. 実機チェックリスト（スクリプトは成功扱いしない）
 
 | # | 項目 | 結果 |
 |---|------|------|
 | 1 | ログイン / ログアウト / 再起動後セッション（SecureStore） | |
 | 2 | タブ: ホーム → 見つける → 時間割 → 授業 → フリマ | |
-| 3 | DM / 通知一覧 / プロフィール（設定） | |
-| 4 | ログイン後に通知許可 → Push 登録（Dev Diagnostics またはサーバ `DevicePushToken`） | |
-| 5 | ログアウトでトークン解除 | |
-| 6 | （任意）テスト Push 受信 → タップで画面遷移 | |
+| 3 | ホーム投稿・いいね・返信 | |
+| 4 | プロフィール・フォロー | |
+| 5 | DM / 通知一覧 | |
+| 6 | 時間割編集・公開切替 / カレンダー予定 CRUD | |
+| 7 | 授業検索・レビュー表示 | |
+| 8 | フリマ閲覧・出品 | |
+| 9 | 通知許可 → Push 登録（Dev Diagnostics / `DevicePushToken`） | |
+| 10 | ログアウトでトークン解除 | |
+| 11 | （任意）テスト Push 受信 → タップ遷移 | |
 
-Push **配送**はローカル Django に Firebase Admin 資格情報と `PUSH_NOTIFICATIONS_ENABLED=1` が必要。未設定なら **登録まで**を成功、配送は「未実施」と記す。  
+Push **配送**はローカル Django に Firebase Admin + `PUSH_NOTIFICATIONS_ENABLED=1` が必要。  
 **実機未検証を成功扱いしない。**
 
 ---
@@ -83,17 +125,16 @@ Push **配送**はローカル Django に Firebase Admin 資格情報と `PUSH_N
 
 | 禁止 | 代わり |
 |------|--------|
-| Simulator.app を探す | 実機 Dev Client |
+| 本番 Render / 本番 DB | `.data/iphone-dev.sqlite3` |
+| 本番 API へ書き込み | ローカル / allowlisted tunnel のみ |
+| Tunnel だけで API を期待する | LAN API または Django 用 ephemeral tunnel |
 | Expo Go を本線にする | わせわせ Dev |
-| Tunnel だけで API を期待する | 同一 Wi‑Fi + LAN |
-| `expo start --web` で Push を検証 | ネイティブのみ |
-| 本番 Render / 本番 Bundle ID | ローカル Django + `.rn` |
+| Simulator で Push | 実機 Dev Client |
 
 ---
 
 ## 4. 関連
 
-- Push 契約: [`RN_PUSH.md`](./RN_PUSH.md)
-- 最小確認の優先順位: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md)
-- Dev Build 詳細: [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
+- Push: [`RN_PUSH.md`](./RN_PUSH.md)
+- Dev Build: [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
 - Gap: [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md)

@@ -18,14 +18,20 @@ test('one-click script refuses production DB and starts LAN Django + Expo Go', (
   assert.match(sh, /--noreload/);
   assert.match(sh, /AUTH_DB_OK/);
   assert.match(sh, /LOGIN_FLOW_OK/);
-  assert.match(sh, /expo start --go --lan/);
-  assert.match(sh, /expo start --dev-client --lan/);
+  assert.match(sh, /--dev-client|--go/);
   assert.match(sh, /WASE_EXPO_MODE/);
+  assert.match(sh, /WASE_EXPO_TRANSPORT/);
   assert.match(sh, /LOGIN_API_PROBE/);
   assert.match(sh, /IPHONE_READY/);
-  assert.doesNotMatch(sh, /onrender\.com/);
-  // Tunnel alone is not claimed as API path.
-  assert.doesNotMatch(sh, /expo start --go --tunnel/);
+  assert.match(sh, /smoke_real_api/);
+  assert.match(sh, /Expo Tunnel ≠ Django|Tunnel ≠ Django|Expo tunnel alone is NOT enough/i);
+  // Production hosts appear only inside refuse/deny guards (never as a target URL).
+  assert.match(sh, /REFUSING production WASE_API_PUBLIC_BASE|wasewase\.onrender\.com/);
+  assert.doesNotMatch(sh, /EXPO_PUBLIC_API_BASE_URL=https?:\/\/[^\n]*onrender\.com/);
+  assert.doesNotMatch(sh, /API_BASE="https?:\/\/[^\n]*onrender\.com/);
+  // Production API hosts must stay refused even when tunnel override is used.
+  assert.match(sh, /WASE_API_PUBLIC_BASE/);
+  assert.match(sh, /EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API/);
 });
 
 test('browse-mode allowlist includes native JWT auth paths', () => {

@@ -28,8 +28,19 @@ django.setup()
 from django.db import transaction
 from django.utils import timezone
 
+from app.course_services import normalize_course_text
 from app.dm_services import get_or_create_dm_room
-from app.models import TimelinePost, User, UserDirectMessage, UserProfile
+from app.models import (
+    Course,
+    CourseEnrollment,
+    CourseMeeting,
+    CourseOffering,
+    CourseReview,
+    TimelinePost,
+    User,
+    UserDirectMessage,
+    UserProfile,
+)
 
 
 PASSWORD = os.environ.get("WASE_DEV_SEED_PASSWORD", "demo-pass-123")
@@ -138,6 +149,59 @@ def main() -> int:
     if dm_bulk:
         UserDirectMessage.objects.bulk_create(dm_bulk)
 
+    # Minimal course catalog so RN / smoke can exercise discover → detail → reviews.
+    title = "RNシード授業マーケティング論"
+    title_n = normalize_course_text(title)
+    instructor = "シード教授"
+    instructor_n = normalize_course_text(instructor)
+    course, _ = Course.objects.get_or_create(
+        title_normalized=title_n,
+        defaults={"title": title},
+    )
+    year = timezone.now().year
+    offering, created_offering = CourseOffering.objects.get_or_create(
+        title_normalized=title_n,
+        instructor_normalized=instructor_n,
+        academic_year=year,
+        semester=CourseOffering.Semester.SPRING,
+        status=CourseOffering.Status.ACTIVE,
+        defaults={
+            "course": course,
+            "title": title,
+            "instructor": instructor,
+            "day_of_week": 0,
+            "period_kind": CourseOffering.PeriodKind.PERIOD,
+            "period": 2,
+            "school": "政治経済学部",
+            "campus": "waseda",
+            "source": CourseOffering.Source.ADMIN,
+            "created_by": primary,
+        },
+    )
+    if created_offering or not offering.meetings.exists():
+        CourseMeeting.objects.get_or_create(
+            offering=offering,
+            day_of_week=0,
+            period_kind=CourseOffering.PeriodKind.PERIOD,
+            period=2,
+        )
+    CourseEnrollment.objects.get_or_create(
+        user=primary,
+        offering=offering,
+        defaults={"role": CourseEnrollment.Role.CURRENT},
+    )
+    if not CourseReview.objects.filter(user=partner, offering=offering).exists():
+        CourseReview.objects.create(
+            user=partner,
+            offering=offering,
+            overall_rating=4,
+            difficulty_rating=3,
+            workload_rating=3,
+            attendance_rating=2,
+            exam_rating=3,
+            comment="[seed] synthetic course review for RN smoke",
+        )
+
     print("SEED_OK")
     print(f"PRIMARY_EMAIL={PRIMARY_EMAIL}")
     print(f"PASSWORD={PASSWORD}")
@@ -145,6 +209,7 @@ def main() -> int:
     print(f"PRIMARY_POSTS={TimelinePost.objects.filter(author=primary).count()}")
     print(f"DM_ROOM_ID={room.pk}")
     print(f"DM_MESSAGES={UserDirectMessage.objects.filter(room=room).count()}")
+    print(f"COURSE_OFFERING_ID={offering.pk}")
     print(f"DB={host}")
     return 0
 

@@ -44,6 +44,19 @@ export const apiConfig = {
   isDevChannel: extra.isDevChannel !== false,
 };
 
+function envAllowsDevTunnelApi(): boolean {
+  return envFlag('EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API', false);
+}
+
+/** Ephemeral tunnels that only forward to a developer Mac Django (never production). */
+const DEV_TUNNEL_SUFFIXES = [
+  '.trycloudflare.com',
+  '.ngrok-free.app',
+  '.ngrok-free.dev',
+  '.ngrok.io',
+  '.loca.lt',
+] as const;
+
 export function assertLiveNetworkAllowed(host: string): void {
   if (!apiConfig.allowLiveNetwork) {
     throw new Error(
@@ -67,9 +80,15 @@ export function assertLiveNetworkAllowed(host: string): void {
     normalized.startsWith('172.2') ||
     normalized.startsWith('172.3') ||
     normalized.endsWith('.local');
-  if (!allowedLocal) {
+  const allowedDevTunnel =
+    envAllowsDevTunnelApi() &&
+    DEV_TUNNEL_SUFFIXES.some((suffix) => normalized.endsWith(suffix));
+  if (!allowedLocal && !allowedDevTunnel) {
     throw new Error(
-      `Host ${host} is not an approved local/test target for this phase.`
+      `Host ${host} is not an approved local/test target for this phase.` +
+        (normalized.includes('ngrok') || normalized.includes('trycloudflare')
+          ? ' Set EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API=1 for ephemeral Django tunnels (university Wi-Fi).'
+          : '')
     );
   }
 }
