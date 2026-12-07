@@ -62,7 +62,7 @@ export default function FleaTabScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Text style={styles.title}>フリマ</Text>

@@ -29,6 +29,8 @@ export const queryKeys = {
   /** Other-user (or self via public endpoint) timetable slots. */
   timetableUserSlots: (ownerId: number, viewerId: number | null) =>
     ['timetable-user-slots', ownerId, viewerId] as const,
+  calendarMonth: (userId: number | null, year: number, month: number) =>
+    ['calendar-month', year, month, userId] as const,
   coursesDiscover: (userId: number | null) =>
     ['courses-discover', userId] as const,
   coursesSearch: (userId: number | null, q: string) =>

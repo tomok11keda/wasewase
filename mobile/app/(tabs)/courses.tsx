@@ -112,7 +112,7 @@ export default function CoursesScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={[]}>
       <View style={styles.header}>
         <Text style={styles.title}>授業</Text>
         <Text style={styles.lead}>ディスカバーと検索から授業詳細へ</Text>

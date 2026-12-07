@@ -75,6 +75,8 @@ test('discover / timetable / courses screens wired', () => {
   assert.match(timetable, /fetchTimetableSlots/);
   assert.match(timetable, /saveTimetableSlot/);
   assert.match(timetable, /Modal|TextInput/);
+  assert.match(timetable, /カレンダー/);
+  assert.match(timetable, /TimetableCalendarPanel/);
 
   const courses = read('app/(tabs)/courses.tsx');
   assert.match(courses, /fetchCoursesDiscover/);

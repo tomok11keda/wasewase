@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { TimetableCalendarPanel } from '@/components/TimetableCalendarPanel';
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { queryKeys } from '@/src/api/queryKeys';
 import {
@@ -32,11 +33,19 @@ type EditState = {
   periodLabel: string;
 };
 
+type SectionId = 'timetable' | 'calendar';
+
+const SECTIONS: Array<{ id: SectionId; label: string }> = [
+  { id: 'timetable', label: '時間割' },
+  { id: 'calendar', label: 'カレンダー' },
+];
+
 export default function TimetableScreen() {
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
   const [edit, setEdit] = useState<EditState | null>(null);
+  const [section, setSection] = useState<SectionId>('timetable');
 
   const slotsQuery = useQuery({
     queryKey: queryKeys.timetableSlots(userId),
@@ -89,131 +98,165 @@ export default function TimetableScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <View style={styles.header}>
-        <Text style={styles.title}>自分の時間割</Text>
-        <Text style={styles.lead}>
-          マスをタップして科目名・教室を編集（{filledCount}コマ）
-        </Text>
-        <Text style={styles.syncNote}>
-          履修登録した授業は時間割に反映されます。表示が古いときは下の更新を使ってください。
-        </Text>
-        <View style={styles.headerActions}>
-          <Pressable
-            style={styles.visibility}
-            onPress={() => visibilityMutation.mutate()}
-            disabled={visibilityMutation.isPending}
-          >
-            <Text style={styles.visibilityText}>
-              {isPublic ? '公開中' : '非公開'} · タップで切替
-            </Text>
-          </Pressable>
-          <Pressable
-            style={styles.refresh}
-            onPress={() => void slotsQuery.refetch()}
-            disabled={slotsQuery.isFetching}
-          >
-            <Text style={styles.refreshText}>
-              {slotsQuery.isFetching ? '更新中…' : '履修枠を更新'}
-            </Text>
-          </Pressable>
-        </View>
+    <SafeAreaView style={styles.safe} edges={[]}>
+      <View style={styles.sectionBar}>
+        {SECTIONS.map((item) => {
+          const active = section === item.id;
+          return (
+            <Pressable
+              key={item.id}
+              style={[styles.sectionTab, active && styles.sectionTabActive]}
+              onPress={() => setSection(item.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+            >
+              <Text
+                style={[
+                  styles.sectionTabText,
+                  active && styles.sectionTabTextActive,
+                ]}
+              >
+                {item.label}
+              </Text>
+            </Pressable>
+          );
+        })}
       </View>
 
-      {slotsQuery.isPending && !slotsQuery.data ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={brand.wine} />
-        </View>
-      ) : slotsQuery.isError && !slotsQuery.data ? (
-        <View style={styles.center}>
-          <Text style={styles.error}>時間割を読み込めませんでした</Text>
-          <Pressable
-            style={styles.retry}
-            onPress={() => void slotsQuery.refetch()}
-          >
-            <Text style={styles.retryText}>再試行</Text>
-          </Pressable>
-        </View>
+      {section === 'calendar' ? (
+        <TimetableCalendarPanel
+          slots={slots}
+          userId={userId}
+          authenticated={status === 'authenticated'}
+        />
       ) : (
-        <ScrollView
-          horizontal
-          contentContainerStyle={styles.gridScroll}
-          showsHorizontalScrollIndicator={false}
-        >
-          <View>
-            <View style={styles.gridRow}>
-              <View style={[styles.cell, styles.corner]} />
-              {TIMETABLE_DAYS.map((day) => (
-                <View key={day} style={[styles.cell, styles.headCell]}>
-                  <Text style={styles.headText}>{day}</Text>
-                </View>
-              ))}
+        <>
+          <View style={styles.header}>
+            <Text style={styles.title}>自分の時間割</Text>
+            <Text style={styles.lead}>
+              マスをタップして科目名・教室を編集（{filledCount}コマ）
+            </Text>
+            <Text style={styles.syncNote}>
+              履修登録した授業は時間割に反映されます。表示が古いときは下の更新を使ってください。
+            </Text>
+            <View style={styles.headerActions}>
+              <Pressable
+                style={styles.visibility}
+                onPress={() => visibilityMutation.mutate()}
+                disabled={visibilityMutation.isPending}
+              >
+                <Text style={styles.visibilityText}>
+                  {isPublic ? '公開中' : '非公開'} · タップで切替
+                </Text>
+              </Pressable>
+              <Pressable
+                style={styles.refresh}
+                onPress={() => void slotsQuery.refetch()}
+                disabled={slotsQuery.isFetching}
+              >
+                <Text style={styles.refreshText}>
+                  {slotsQuery.isFetching ? '更新中…' : '履修枠を更新'}
+                </Text>
+              </Pressable>
             </View>
-            {TIMETABLE_PERIODS.map((period) => (
-              <View key={period} style={styles.gridRow}>
-                <View style={[styles.cell, styles.headCell]}>
-                  <Text style={styles.headText}>{period}</Text>
-                </View>
-                {TIMETABLE_DAYS.map((_, dayIndex) => {
-                  const key = slotKeyFor(period, dayIndex);
-                  const entry = slots[key];
-                  return (
-                    <Pressable
-                      key={key}
-                      style={[styles.cell, entry?.name && styles.cellFilled]}
-                      onPress={() => openEdit(period, dayIndex)}
-                    >
-                      <Text style={styles.cellName} numberOfLines={2}>
-                        {entry?.name || '＋'}
-                      </Text>
-                      {entry?.room ? (
-                        <Text style={styles.cellRoom} numberOfLines={1}>
-                          {entry.room}
-                        </Text>
-                      ) : null}
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
           </View>
-        </ScrollView>
-      )}
 
-      <SlotEditModal
-        edit={edit}
-        saving={saveMutation.isPending}
-        error={
-          saveMutation.isError
-            ? saveMutation.error instanceof Error
-              ? saveMutation.error.message
-              : '保存に失敗しました'
-            : null
-        }
-        onChange={(patch) =>
-          setEdit((prev) => (prev ? { ...prev, ...patch } : prev))
-        }
-        onClose={() => {
-          setEdit(null);
-          saveMutation.reset();
-        }}
-        onSave={() => {
-          if (!edit) return;
-          saveMutation.mutate({
-            slot_key: edit.slot_key,
-            name: edit.name,
-            room: edit.room,
-          });
-        }}
-        onClear={() => {
-          if (!edit) return;
-          saveMutation.mutate({
-            slot_key: edit.slot_key,
-            name: '',
-            room: '',
-          });
-        }}
-      />
+          {slotsQuery.isPending && !slotsQuery.data ? (
+            <View style={styles.center}>
+              <ActivityIndicator color={brand.wine} />
+            </View>
+          ) : slotsQuery.isError && !slotsQuery.data ? (
+            <View style={styles.center}>
+              <Text style={styles.error}>時間割を読み込めませんでした</Text>
+              <Pressable
+                style={styles.retry}
+                onPress={() => void slotsQuery.refetch()}
+              >
+                <Text style={styles.retryText}>再試行</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              contentContainerStyle={styles.gridScroll}
+              showsHorizontalScrollIndicator={false}
+            >
+              <View>
+                <View style={styles.gridRow}>
+                  <View style={[styles.cell, styles.corner]} />
+                  {TIMETABLE_DAYS.map((day) => (
+                    <View key={day} style={[styles.cell, styles.headCell]}>
+                      <Text style={styles.headText}>{day}</Text>
+                    </View>
+                  ))}
+                </View>
+                {TIMETABLE_PERIODS.map((period) => (
+                  <View key={period} style={styles.gridRow}>
+                    <View style={[styles.cell, styles.headCell]}>
+                      <Text style={styles.headText}>{period}</Text>
+                    </View>
+                    {TIMETABLE_DAYS.map((_, dayIndex) => {
+                      const key = slotKeyFor(period, dayIndex);
+                      const entry = slots[key];
+                      return (
+                        <Pressable
+                          key={key}
+                          style={[styles.cell, entry?.name && styles.cellFilled]}
+                          onPress={() => openEdit(period, dayIndex)}
+                        >
+                          <Text style={styles.cellName} numberOfLines={2}>
+                            {entry?.name || '＋'}
+                          </Text>
+                          {entry?.room ? (
+                            <Text style={styles.cellRoom} numberOfLines={1}>
+                              {entry.room}
+                            </Text>
+                          ) : null}
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            </ScrollView>
+          )}
+
+          <SlotEditModal
+            edit={edit}
+            saving={saveMutation.isPending}
+            error={
+              saveMutation.isError
+                ? saveMutation.error instanceof Error
+                  ? saveMutation.error.message
+                  : '保存に失敗しました'
+                : null
+            }
+            onChange={(patch) =>
+              setEdit((prev) => (prev ? { ...prev, ...patch } : prev))
+            }
+            onClose={() => {
+              setEdit(null);
+              saveMutation.reset();
+            }}
+            onSave={() => {
+              if (!edit) return;
+              saveMutation.mutate({
+                slot_key: edit.slot_key,
+                name: edit.name,
+                room: edit.room,
+              });
+            }}
+            onClear={() => {
+              if (!edit) return;
+              saveMutation.mutate({
+                slot_key: edit.slot_key,
+                name: '',
+                room: '',
+              });
+            }}
+          />
+        </>
+      )}
     </SafeAreaView>
   );
 }
@@ -296,6 +339,26 @@ const CELL_H = 64;
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: brand.canvas },
+  sectionBar: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    backgroundColor: brand.surface,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: brand.border,
+  },
+  sectionTab: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: spacing.sm,
+    borderRadius: radii.sm,
+    backgroundColor: brand.canvas,
+  },
+  sectionTabActive: { backgroundColor: brand.wineSoft },
+  sectionTabText: { ...typography.meta, color: brand.muted, fontWeight: '700' },
+  sectionTabTextActive: { color: brand.wine },
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
