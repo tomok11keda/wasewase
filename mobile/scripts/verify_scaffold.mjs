@@ -26,7 +26,8 @@ test('five tab routes exist', () => {
 test('live network stays disabled in api config', () => {
   const src = read('src/api/config.ts');
   assert.match(src, /allowLiveNetwork:\s*false/);
-  assert.match(src, /authMode:\s*'mock'/);
+  assert.match(src, /authMode:\s*'token'/);
+  assert.match(src, /useNativeAuthMock:\s*true/);
 });
 
 test('home and discover use mock repositories', () => {
