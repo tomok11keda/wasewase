@@ -84,9 +84,6 @@ class User(AbstractUser):
     objects = UserManager()
 
     class Meta:
-        # Match historical migration state until formal L4 0086 clears options={}.
-        verbose_name = "user"
-        verbose_name_plural = "users"
         constraints = [
             models.UniqueConstraint(
                 Lower("username"),
