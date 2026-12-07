@@ -43,7 +43,7 @@ test('course talk offering-scoped route exists', () => {
   assert.match(talk, /courses\/talk\//);
   const layout = read('app/_layout.tsx');
   assert.match(layout, /courses\/\[id\]\/talk/);
-  const detail = read('app/courses/[id].tsx');
+  const detail = read('app/courses/[id]/index.tsx');
   assert.match(detail, /口コミを書く/);
   assert.match(detail, /reviewCta|最初の口コミ/);
   const dm = read('app/dm/index.tsx');

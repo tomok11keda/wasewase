@@ -119,7 +119,7 @@ function RootLayoutNav() {
             options={{ title: '取引チャット', presentation: 'card' }}
           />
           <Stack.Screen
-            name="courses/[id]"
+            name="courses/[id]/index"
             options={{ title: '授業', presentation: 'card' }}
           />
           <Stack.Screen

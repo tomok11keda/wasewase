@@ -53,7 +53,7 @@ test('course talk entry validates payload and uses typed replace', () => {
 });
 
 test('course detail opens talk via offering-scoped route (Cap parity)', () => {
-  const detail = read('app/courses/[id].tsx');
+  const detail = read('app/courses/[id]/index.tsx');
   assert.match(detail, /pathname:\s*'\/courses\/\[id\]\/talk'/);
   assert.doesNotMatch(detail, /openCourseTalk/);
   assert.match(detail, /openTalk/);
@@ -75,8 +75,9 @@ test('notification spa_path resolves course talk', () => {
 test('expo route tree includes courses/[id]/talk and talk/[roomId]', () => {
   assert.ok(existsSync(join(root, 'app/courses/[id]/talk.tsx')));
   assert.ok(existsSync(join(root, 'app/courses/talk/[roomId].tsx')));
-  assert.ok(existsSync(join(root, 'app/courses/[id].tsx')));
+  assert.ok(existsSync(join(root, 'app/courses/[id]/index.tsx')));
   const layout = read('app/_layout.tsx');
+  assert.match(layout, /courses\/\[id\]\/index/);
   assert.match(layout, /courses\/\[id\]\/talk/);
   assert.match(layout, /courses\/talk\/\[roomId\]/);
 });

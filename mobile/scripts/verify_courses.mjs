@@ -64,7 +64,7 @@ test('queryKeys include courseTalk and timetableUserSlots', () => {
 });
 
 test('course detail wires enroll / talk / review UI', () => {
-  const detail = read('app/courses/[id].tsx');
+  const detail = read('app/courses/[id]/index.tsx');
   assert.match(detail, /enrollCourseOffering/);
   assert.match(detail, /unenrollCourseOffering/);
   assert.match(detail, /postCourseReview/);

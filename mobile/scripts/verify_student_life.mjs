@@ -91,10 +91,10 @@ test('discover / timetable / courses screens wired', () => {
   assert.match(fleaTab, /\/flea\/\$\{/);
 
   assert.ok(existsSync(join(root, 'app/flea/[id].tsx')));
-  assert.ok(existsSync(join(root, 'app/courses/[id].tsx')));
+  assert.ok(existsSync(join(root, 'app/courses/[id]/index.tsx')));
   const flea = read('app/flea/[id].tsx');
   assert.match(flea, /fetchFleaProduct/);
-  const courseDetail = read('app/courses/[id].tsx');
+  const courseDetail = read('app/courses/[id]/index.tsx');
   assert.match(courseDetail, /fetchCourseOfferingDetail/);
   assert.match(courseDetail, /fetchCourseReviews/);
   assert.match(courseDetail, /FlashList/);
@@ -103,7 +103,7 @@ test('discover / timetable / courses screens wired', () => {
 test('stack layout registers flea and courses detail', () => {
   const layout = read('app/_layout.tsx');
   assert.match(layout, /flea\/\[id\]/);
-  assert.match(layout, /courses\/\[id\]/);
+  assert.match(layout, /courses\/\[id\]\/index/);
 });
 
 test('coupons are not a student tab (production parity)', () => {
