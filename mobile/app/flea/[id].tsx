@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +22,7 @@ import {
   startChat,
   fetchFleaProduct,
 } from '@/src/api/flea';
+import { resolveMediaUrl } from '@/src/api/media';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
 
@@ -102,7 +104,7 @@ export default function FleaProductScreen() {
     onSuccess: async () => {
       setActionError(null);
       await queryClient.invalidateQueries({ queryKey: ['flea-list'] });
-      router.replace('/(tabs)/discover');
+      router.replace('/(tabs)/flea');
     },
     onError: (err: Error) => {
       const code = err instanceof ApiClientError ? err.code : err.message;
@@ -174,6 +176,16 @@ export default function FleaProductScreen() {
         </View>
       ) : product ? (
         <ScrollView contentContainerStyle={styles.body}>
+          {(() => {
+            const uri = resolveMediaUrl(product.image_url);
+            return uri ? (
+              <Image source={{ uri }} style={styles.hero} />
+            ) : (
+              <View style={[styles.hero, styles.heroPlaceholder]}>
+                <Text style={styles.heroPlaceholderText}>写真なし</Text>
+              </View>
+            );
+          })()}
           <View style={styles.topRow}>
             <Text style={styles.status}>
               {product.is_sold
@@ -315,26 +327,41 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.sm,
   },
-  body: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
+  body: { paddingBottom: spacing.xxl, gap: spacing.sm },
+  hero: {
+    width: '100%',
+    aspectRatio: 1,
+    backgroundColor: brand.canvas,
+    marginBottom: spacing.sm,
+  },
+  heroPlaceholder: { alignItems: 'center', justifyContent: 'center' },
+  heroPlaceholderText: { ...typography.meta, color: brand.muted },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
   },
   status: { ...typography.badge, color: brand.wine },
   tradesLink: { ...typography.meta, color: brand.wine, fontWeight: '700' },
-  name: { ...typography.title, color: brand.ink },
+  name: {
+    ...typography.title,
+    color: brand.ink,
+    paddingHorizontal: spacing.lg,
+  },
   price: {
     ...typography.section,
     color: brand.ink,
     fontSize: 24,
     marginTop: spacing.xs,
+    paddingHorizontal: spacing.lg,
   },
   seller: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     marginTop: spacing.md,
+    marginHorizontal: spacing.lg,
     backgroundColor: brand.surface,
     padding: spacing.md,
     borderRadius: radii.md,
@@ -351,20 +378,32 @@ const styles = StyleSheet.create({
   sellerText: { flex: 1, gap: 2 },
   sellerName: { ...typography.body, color: brand.ink, fontWeight: '700' },
   sellerHandle: { ...typography.meta, color: brand.muted },
-  meta: { ...typography.meta, color: brand.muted, marginTop: spacing.sm },
+  meta: {
+    ...typography.meta,
+    color: brand.muted,
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
   section: {
     ...typography.section,
     color: brand.ink,
     marginTop: spacing.lg,
+    paddingHorizontal: spacing.lg,
   },
-  description: { ...typography.body, color: brand.ink },
+  description: {
+    ...typography.body,
+    color: brand.ink,
+    paddingHorizontal: spacing.lg,
+  },
   actionError: {
     ...typography.meta,
     color: brand.danger,
     marginTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
   },
   actions: {
     marginTop: spacing.xl,
+    paddingHorizontal: spacing.lg,
     gap: spacing.sm,
   },
   primaryBtn: {

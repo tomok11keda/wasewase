@@ -349,6 +349,19 @@ export type SearchResultRow =
       [key: string]: unknown;
     };
 
+/** Empty-query discovery payload from `GET /api/v1/search/` (SPA parity). */
+export type SearchDiscoverPayload = {
+  trending: SearchResultRow[];
+  faculty: {
+    faculty: string;
+    title: string;
+    results: SearchResultRow[];
+  } | null;
+  communities: SearchResultRow[];
+  products: FleaProductCard[];
+  sponsor_ads: Array<Record<string, unknown>>;
+};
+
 export type SearchResponse = {
   ok: boolean;
   q: string;
@@ -367,6 +380,8 @@ export type SearchResponse = {
   product_count: number;
   offering_count: number;
   result_count: number;
+  /** Present when `q` is empty — never invent rankings client-side. */
+  discover?: SearchDiscoverPayload;
 };
 
 const MOCK_SELLER: SearchAuthor = {
@@ -761,6 +776,20 @@ export async function mockSearch(
   );
   const query = q.trim();
   if (!query) {
+    const trendingPosts = MOCK_POSTS.slice(0, 6).map((post) => ({
+      kind: 'post' as const,
+      created_at: post.created_at,
+      relevance: 1,
+      score: 1,
+      post,
+    }));
+    const trendingProducts = MOCK_PRODUCTS.slice(0, 4).map((product) => ({
+      kind: 'product' as const,
+      created_at: product.created_at,
+      relevance: 1,
+      score: 1,
+      product,
+    }));
     return {
       ok: true,
       q: '',
@@ -779,6 +808,13 @@ export async function mockSearch(
       product_count: 0,
       offering_count: 0,
       result_count: 0,
+      discover: {
+        trending: [...trendingPosts, ...trendingProducts].slice(0, 8),
+        faculty: null,
+        communities: [],
+        products: MOCK_PRODUCTS.slice(0, 6),
+        sponsor_ads: [],
+      },
     };
   }
 

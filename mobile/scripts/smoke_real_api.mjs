@@ -252,14 +252,17 @@ async function main() {
   );
   const conversations =
     inbox.json?.conversations || inbox.json?.rooms || inbox.json?.items || [];
-  const firstRoom = conversations[0]?.room_id || conversations[0]?.id || null;
+  // Inbox mixes dm / course / trade — only hit the 1:1 DM messages endpoint for kind=dm.
+  const dmConv =
+    conversations.find((c) => (c?.kind || c?.room?.kind) === 'dm') || null;
+  const firstRoom = dmConv?.room_id || dmConv?.id || null;
   if (firstRoom) {
     mustOk(
       'DM_ROOM',
       await req(`/api/v1/dm/rooms/${firstRoom}/messages/`, { token: access })
     );
   } else {
-    record('DM_ROOM', 'SKIP', 'no seeded room');
+    record('DM_ROOM', 'SKIP', 'no seeded dm room');
   }
   mustOk('DM_GROUPS', await req('/api/v1/dm/groups/', { token: access }));
   mustOk(
@@ -385,13 +388,59 @@ async function main() {
     record('COURSE_DETAIL', 'SKIP', 'no offering in discover');
     record('COURSE_REVIEWS', 'SKIP', 'no offering in discover');
   }
-  mustOk(
+  const courseSearch = mustOk(
     'COURSES_SEARCH',
-    await req('/api/v1/courses/search/?q=a', { token: access })
+    await req(
+      `/api/v1/courses/search/?q=${encodeURIComponent('ミクロ')}`,
+      { token: access }
+    )
   );
+  const microHits = courseSearch.json?.results?.length ?? 0;
+  if (microHits > 0) {
+    record('COURSES_SEARCH_MICRO', 'PASS', `hits=${microHits}`);
+  } else {
+    record(
+      'COURSES_SEARCH_MICRO',
+      'FAIL',
+      'expected seed ミクロ経済学入門 in disposable DB'
+    );
+  }
+  if (offeringId) {
+    const talk = await req(`/api/v1/courses/offerings/${offeringId}/talk/`, {
+      method: 'POST',
+      token: access,
+      body: {},
+    });
+    if ([200, 201].includes(talk.status) && talk.json?.room?.id) {
+      record('COURSE_TALK_OPEN', 'PASS', `room=${talk.json.room.id}`);
+    } else {
+      record(
+        'COURSE_TALK_OPEN',
+        'FAIL',
+        `http ${talk.status} ${talk.json?.error || ''}`
+      );
+    }
+  } else {
+    record('COURSE_TALK_OPEN', 'SKIP', 'no offering');
+  }
 
   // --- Flea ---
-  mustOk('FLEA_LIST', await req('/api/v1/flea/', { token: access }));
+  const fleaList = mustOk(
+    'FLEA_LIST',
+    await req('/api/v1/flea/', { token: access })
+  );
+  const withImage = (fleaList.json?.products || []).filter((p) =>
+    Boolean(p?.image_url)
+  );
+  if (withImage.length > 0) {
+    record(
+      'FLEA_IMAGE_URL',
+      'PASS',
+      `sample=${withImage[0].image_url} count=${withImage.length}`
+    );
+  } else {
+    record('FLEA_IMAGE_URL', 'FAIL', 'seed products should include image_url');
+  }
   const fleaForm = new FormData();
   fleaForm.append('name', `Smoke商品 ${Date.now()}`);
   fleaForm.append('price', '1000');

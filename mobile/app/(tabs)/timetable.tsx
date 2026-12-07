@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -14,9 +14,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TimetableCalendarPanel } from '@/components/TimetableCalendarPanel';
 import { brand, radii, spacing, typography } from '@/constants/theme';
+import { ApiClientError } from '@/src/api/client';
+import {
+  enrollCourseOffering,
+  fetchCoursesSearch,
+} from '@/src/api/courses';
 import { queryKeys } from '@/src/api/queryKeys';
 import {
   fetchTimetableSlots,
+  parseSlotKey,
   saveTimetableSlot,
   setTimetableVisibility,
   slotKeyFor,
@@ -24,6 +30,7 @@ import {
   TIMETABLE_PERIODS,
 } from '@/src/api/timetable';
 import { useAuth } from '@/src/auth/AuthProvider';
+import type { CourseOfferingCard } from '@/src/mocks/studentLife';
 
 type EditState = {
   slot_key: string;
@@ -223,6 +230,8 @@ export default function TimetableScreen() {
 
           <SlotEditModal
             edit={edit}
+            userId={userId}
+            authenticated={status === 'authenticated'}
             saving={saveMutation.isPending}
             error={
               saveMutation.isError
@@ -254,6 +263,15 @@ export default function TimetableScreen() {
                 room: '',
               });
             }}
+            onEnrolled={() => {
+              void queryClient.invalidateQueries({
+                queryKey: queryKeys.timetableSlots(userId),
+              });
+              void queryClient.invalidateQueries({
+                queryKey: queryKeys.coursesDiscover(userId),
+              });
+              setEdit(null);
+            }}
           />
         </>
       )}
@@ -263,21 +281,87 @@ export default function TimetableScreen() {
 
 function SlotEditModal({
   edit,
+  userId,
+  authenticated,
   saving,
   error,
   onChange,
   onClose,
   onSave,
   onClear,
+  onEnrolled,
 }: {
   edit: EditState | null;
+  userId: number | null;
+  authenticated: boolean;
   saving: boolean;
   error: string | null;
   onChange: (patch: Partial<EditState>) => void;
   onClose: () => void;
   onSave: () => void;
   onClear: () => void;
+  onEnrolled: () => void;
 }) {
+  const deferredName = useDeferredValue((edit?.name ?? '').trim());
+  const parsed = edit ? parseSlotKey(edit.slot_key) : null;
+  const [enrollError, setEnrollError] = useState<string | null>(null);
+  const [enrollingId, setEnrollingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    setEnrollError(null);
+    setEnrollingId(null);
+  }, [edit?.slot_key]);
+
+  const searchQuery = useQuery({
+    queryKey: [
+      ...queryKeys.coursesSearch(userId, deferredName),
+      parsed?.dayIndex ?? null,
+      parsed?.number ?? null,
+    ],
+    enabled: Boolean(edit) && deferredName.length >= 1,
+    queryFn: ({ signal }) =>
+      fetchCoursesSearch(
+        {
+          q: deferredName,
+          limit: 12,
+          day: parsed?.dayIndex,
+          period: parsed?.number,
+          period_kind: parsed?.kind === 'od' ? 'od' : 'period',
+        },
+        { signal }
+      ),
+    staleTime: 15_000,
+  });
+
+  const candidates = searchQuery.data?.results ?? [];
+
+  const enrollMutation = useMutation({
+    mutationFn: (offering: CourseOfferingCard) =>
+      enrollCourseOffering(offering.id, {
+        slot_key: edit?.slot_key,
+        add_meeting: true,
+      }),
+    onMutate: (offering) => {
+      setEnrollingId(offering.id);
+      setEnrollError(null);
+    },
+    onSuccess: () => {
+      setEnrollingId(null);
+      onEnrolled();
+    },
+    onError: (err: Error) => {
+      setEnrollingId(null);
+      const code = err instanceof ApiClientError ? err.code : err.message;
+      setEnrollError(
+        code === 'slot_mismatch'
+          ? 'このコマと授業の曜時限が一致しません。フリー入力で保存するか、授業タブから履修してください。'
+          : '履修登録に失敗しました'
+      );
+    },
+  });
+
+  const busy = saving || enrollMutation.isPending;
+
   return (
     <Modal
       visible={edit != null}
@@ -290,6 +374,9 @@ function SlotEditModal({
           <Text style={styles.modalTitle}>
             {edit ? `${edit.dayLabel}曜 ${edit.periodLabel}` : ''}
           </Text>
+          <Text style={styles.modalHint}>
+            授業名を入力すると候補が出ます。選択すると履修登録して時間割に反映します。
+          </Text>
           <Text style={styles.modalLabel}>科目名</Text>
           <TextInput
             style={styles.modalInput}
@@ -297,34 +384,82 @@ function SlotEditModal({
             onChangeText={(name) => onChange({ name })}
             placeholder="例: ミクロ経済学入門"
             placeholderTextColor={brand.muted}
-            editable={!saving}
+            editable={!busy}
+            autoCorrect={false}
           />
-          <Text style={styles.modalLabel}>教室</Text>
+
+          {deferredName.length >= 1 ? (
+            <View style={styles.suggestBox}>
+              {searchQuery.isPending ? (
+                <View style={styles.suggestRow}>
+                  <ActivityIndicator color={brand.wine} />
+                  <Text style={styles.suggestMeta}>授業を検索中…</Text>
+                </View>
+              ) : searchQuery.isError ? (
+                <Text style={styles.modalError}>授業検索に失敗しました</Text>
+              ) : candidates.length === 0 ? (
+                <Text style={styles.suggestMeta}>
+                  該当する授業がありません。フリー入力で保存できます。
+                </Text>
+              ) : (
+                <ScrollView style={styles.suggestScroll} keyboardShouldPersistTaps="handled">
+                  {candidates.map((o) => (
+                    <Pressable
+                      key={o.id}
+                      style={styles.suggestRow}
+                      disabled={busy || !authenticated}
+                      onPress={() => enrollMutation.mutate(o)}
+                    >
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.suggestTitle} numberOfLines={1}>
+                          {o.title}
+                        </Text>
+                        <Text style={styles.suggestMeta} numberOfLines={1}>
+                          {o.instructor} · {o.schedule_label}
+                        </Text>
+                      </View>
+                      {enrollingId === o.id ? (
+                        <ActivityIndicator color={brand.wine} />
+                      ) : (
+                        <Text style={styles.suggestAction}>追加</Text>
+                      )}
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+          ) : null}
+
+          <Text style={styles.modalLabel}>教室（フリー入力）</Text>
           <TextInput
             style={styles.modalInput}
             value={edit?.room ?? ''}
             onChangeText={(room) => onChange({ room })}
             placeholder="例: 3号館301"
             placeholderTextColor={brand.muted}
-            editable={!saving}
+            editable={!busy}
           />
           {error ? <Text style={styles.modalError}>{error}</Text> : null}
+          {enrollError ? <Text style={styles.modalError}>{enrollError}</Text> : null}
+          {!authenticated ? (
+            <Text style={styles.modalHint}>履修追加にはログインが必要です</Text>
+          ) : null}
           <View style={styles.modalActions}>
-            <Pressable style={styles.modalGhost} onPress={onClose} disabled={saving}>
+            <Pressable style={styles.modalGhost} onPress={onClose} disabled={busy}>
               <Text style={styles.modalGhostText}>閉じる</Text>
             </Pressable>
-            <Pressable style={styles.modalGhost} onPress={onClear} disabled={saving}>
+            <Pressable style={styles.modalGhost} onPress={onClear} disabled={busy}>
               <Text style={[styles.modalGhostText, { color: brand.danger }]}>
                 クリア
               </Text>
             </Pressable>
             <Pressable
-              style={[styles.modalPrimary, saving && styles.disabled]}
+              style={[styles.modalPrimary, busy && styles.disabled]}
               onPress={onSave}
-              disabled={saving}
+              disabled={busy}
             >
               <Text style={styles.modalPrimaryText}>
-                {saving ? '保存中…' : '保存'}
+                {saving ? '保存中…' : 'フリー保存'}
               </Text>
             </Pressable>
           </View>
@@ -444,6 +579,7 @@ const styles = StyleSheet.create({
   },
   modalTitle: { ...typography.section, color: brand.ink },
   modalLabel: { ...typography.meta, color: brand.muted, marginTop: spacing.xs },
+  modalHint: { ...typography.meta, color: brand.muted },
   modalInput: {
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: brand.border,
@@ -454,6 +590,27 @@ const styles = StyleSheet.create({
     color: brand.ink,
     backgroundColor: brand.canvas,
   },
+  suggestBox: {
+    maxHeight: 180,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: brand.border,
+    borderRadius: radii.md,
+    backgroundColor: brand.canvas,
+    overflow: 'hidden',
+  },
+  suggestScroll: { maxHeight: 180 },
+  suggestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: brand.border,
+  },
+  suggestTitle: { ...typography.body, color: brand.ink, fontWeight: '600' },
+  suggestMeta: { ...typography.meta, color: brand.muted },
+  suggestAction: { ...typography.meta, color: brand.wine, fontWeight: '700' },
   modalError: { ...typography.meta, color: brand.danger },
   modalActions: {
     flexDirection: 'row',

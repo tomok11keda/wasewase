@@ -36,6 +36,18 @@ function conversationHref(item: InboxItem): string {
   if (item.spa_path?.startsWith('/dm/groups/')) {
     return item.spa_path;
   }
+  // Course talk inbox rows use spa_path like `/courses/<offeringId>/talk?...`
+  if (item.kind === 'course' || item.spa_path?.startsWith('/courses/')) {
+    const path = (item.spa_path || '').split('?')[0];
+    const m = /^\/courses\/(\d+)\/talk\/?$/.exec(path);
+    if (m) return `/courses/${m[1]}/talk`;
+    if (item.room_id) return `/courses/talk/${item.room_id}`;
+  }
+  if (item.kind === 'trade' || item.spa_path?.startsWith('/flea/chats/')) {
+    const path = (item.spa_path || '').split('?')[0];
+    if (path.startsWith('/flea/chats/')) return path;
+    if (item.room_id) return `/flea/chats/${item.room_id}`;
+  }
   return `/dm/${item.room_id}`;
 }
 

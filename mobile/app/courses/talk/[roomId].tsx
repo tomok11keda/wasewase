@@ -19,6 +19,7 @@ import { brand, radii, spacing, typography } from '@/constants/theme';
 import {
   deleteCourseTalkMessage,
   fetchCourseTalkMessages,
+  fetchCourseTalkRoom,
   openCourseTalk,
   sendCourseTalkMessage,
 } from '@/src/api/courses';
@@ -91,25 +92,39 @@ export default function CourseTalkScreen() {
         };
       }
 
-      const page = await fetchCourseTalkMessages(roomId, { signal });
-      return {
-        room: existing?.room ?? {
-          id: roomId,
-          kind: 'course',
-          name: '授業トーク',
-          offering_id: 0,
+      // Deep link / cold open: load room payload (member-only), then messages.
+      try {
+        const opened = await fetchCourseTalkRoom(roomId, { signal });
+        return {
+          room: opened.room,
+          offeringTitle: opened.offering?.title || opened.room.name,
+          messages: opened.messages || [],
+          has_more: Boolean(opened.has_more),
+          next_before:
+            opened.next_before != null ? Number(opened.next_before) : null,
+          can_send: opened.room.can_send !== false,
+        };
+      } catch {
+        const page = await fetchCourseTalkMessages(roomId, { signal });
+        return {
+          room: existing?.room ?? {
+            id: roomId,
+            kind: 'course',
+            name: '授業トーク',
+            offering_id: 0,
+            can_send: page.can_send !== false,
+            membership_status: 'member',
+            latest_id: page.latest_id ?? 0,
+            member_count: 0,
+          },
+          offeringTitle: existing?.offeringTitle || '授業トーク',
+          messages: page.messages || [],
+          has_more: Boolean(page.has_more),
+          next_before:
+            page.next_before != null ? Number(page.next_before) : null,
           can_send: page.can_send !== false,
-          membership_status: 'member',
-          latest_id: page.latest_id ?? 0,
-          member_count: 0,
-        },
-        offeringTitle: existing?.offeringTitle || '授業トーク',
-        messages: page.messages || [],
-        has_more: Boolean(page.has_more),
-        next_before:
-          page.next_before != null ? Number(page.next_before) : null,
-        can_send: page.can_send !== false,
-      };
+        };
+      }
     },
     staleTime: 10_000,
   });
