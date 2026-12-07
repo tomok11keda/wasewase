@@ -4,7 +4,7 @@ Tip: `main` @ `dbd2e3e` (Formal L1–L4 landed). See also [`RN_RELEASE_GAP.md`](
 
 | Area | Feature | RN status | Missing |
 |------|---------|-----------|---------|
-| Auth / Push | JWT + push-token Bearer + registration seam | **done** (API) | Expo Push delivery (`expo-notifications` not installed) |
+| Auth / Push | JWT + `/api/push-token/` + expo-notifications client | **done** (client) | Device FCM/APNs delivery soak; iOS Firebase for FCM token ([`RN_PUSH.md`](./RN_PUSH.md)) |
 | Home / social | feed, detail, like, reply, compose, follow, bookmark, quote | **done** | — |
 | DM 1:1 | inbox, chat, send, paging | **done** | share cards |
 | DM group | create, chat, requests accept/decline | **done** | in-room invite UI, delete msg |

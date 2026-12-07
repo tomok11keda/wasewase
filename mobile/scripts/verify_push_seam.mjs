@@ -1,5 +1,5 @@
 /**
- * Push seam present; expo-notifications still absent (P0-3).
+ * Push: expo-notifications wired; Django /api/push-token/ only; no Expo Push Service.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,24 +8,82 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const repo = join(root, '..');
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
 
-test('push registration seam exists and stays unavailable without native module', () => {
-  const src = read('src/push/pushRegistration.ts');
-  assert.match(src, /ensurePushRegistration/);
-  assert.match(src, /expo-notifications_not_installed/);
-  assert.doesNotMatch(src, /from ['"]expo-notifications['"]/);
+// Mirror of tokenValidation.ts for node:test
+const APNS_DEVICE_TOKEN_RE = /^[0-9a-fA-F]{64}$|^[0-9a-fA-F]{128}$/;
+function isLikelyApnsDeviceToken(token) {
+  return APNS_DEVICE_TOKEN_RE.test(String(token || '').trim());
+}
+function isExpoPushToken(token) {
+  const value = String(token || '').trim();
+  return (
+    value.startsWith('ExponentPushToken[') ||
+    value.startsWith('ExpoPushToken[')
+  );
+}
+function isRegisterableFcmToken(token) {
+  const value = String(token || '').trim();
+  if (!value || value.length < 20) return false;
+  if (isLikelyApnsDeviceToken(value)) return false;
+  if (isExpoPushToken(value)) return false;
+  return true;
+}
+
+test('expo-notifications is a dependency and config plugin', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.match(pkg.dependencies['expo-notifications'], /^~?58\./);
+  const cfg = read('app.config.ts');
+  assert.match(cfg, /'expo-notifications'/);
+  assert.match(cfg, /UIBackgroundModes/);
+  assert.match(cfg, /remote-notification/);
 });
 
-test('AuthProvider calls push seam on login/logout paths', () => {
+test('registration seam posts only to /api/push-token/', () => {
+  const api = read('src/api/pushToken.ts');
+  assert.match(api, /\/api\/push-token\//);
+  assert.match(api, /method:\s*'POST'/);
+  assert.match(api, /method:\s*'DELETE'/);
+  const reg = read('src/push/pushRegistration.ts');
+  assert.match(reg, /registerPushToken/);
+  assert.match(reg, /unregisterPushToken/);
+  assert.match(reg, /apns_token_not_supported/);
+  assert.match(reg, /getDevicePushTokenAsync/);
+  assert.doesNotMatch(reg, /getExpoPushTokenAsync/);
+  assert.doesNotMatch(reg, /exp\.host|expo\.dev\/push/);
+});
+
+test('AuthProvider + bootstrap wire login/logout/tap', () => {
   const auth = read('src/auth/AuthProvider.tsx');
   assert.match(auth, /ensurePushRegistration/);
   assert.match(auth, /ensurePushUnregister/);
+  const boot = read('src/push/PushNotificationBootstrap.tsx');
+  assert.match(boot, /addNotificationResponseReceivedListener/);
+  assert.match(boot, /hrefFromNotificationData/);
+  const providers = read('src/providers/AppProviders.tsx');
+  assert.match(providers, /PushNotificationBootstrap/);
 });
 
-test('package still omits expo-notifications', () => {
-  const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.dependencies['expo-notifications'], undefined);
+test('token validation mirrors Django APNs reject', () => {
+  assert.equal(isLikelyApnsDeviceToken('a'.repeat(64)), true);
+  assert.equal(isLikelyApnsDeviceToken('dK3xYz:' + 'n'.repeat(140)), false);
+  assert.equal(isRegisterableFcmToken('a'.repeat(64)), false);
+  assert.equal(isRegisterableFcmToken('ExponentPushToken[abc]'), false);
+  assert.equal(isRegisterableFcmToken('dK3xYz:' + 'n'.repeat(140)), true);
+  assert.equal(isRegisterableFcmToken('fcm-token-user-a-device-1-long'), true);
+});
+
+test('notification routing maps data.link via deep links', () => {
+  const src = read('src/push/notificationRouting.ts');
+  assert.match(src, /resolveDeepLink/);
+  assert.match(src, /link/);
+  // Structural: docs exist
+  const doc = readFileSync(join(repo, 'docs/RN_PUSH.md'), 'utf8');
+  assert.match(doc, /\/api\/push-token\//);
+  assert.match(doc, /未検証/);
+  assert.match(doc, /com\.wasewase\.app\.rn/);
+  assert.match(doc, /Capacitor/);
 });
 
 console.log('push seam verify OK');

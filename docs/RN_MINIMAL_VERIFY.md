@@ -72,7 +72,12 @@ iPhone: Dev Client を開き → `demo@waseda.jp` / `demo-pass-123`。
 
 ---
 
-## D. チェックリスト（実機で埋める欄）
+## D. Push を試すとき（人間・新 Dev Build 必須）
+
+`expo-notifications` 追加後は **既存 Dev Client では動かない**。手順: [`RN_PUSH.md`](./RN_PUSH.md)。  
+EAS Build 送信はこのドキュメントの範囲外。APNs 実配送は未検証扱い。
+
+## E. チェックリスト（実機で埋める欄）
 
 人間記入: [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md)  
 リリース残: [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md)

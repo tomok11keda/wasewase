@@ -30,7 +30,7 @@ Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MAT
 |----|-----|---------------------|---------------|
 | ~~P0-1~~ | Migration land onto `main` | **CLOSED** — `0081→0086` on main | — |
 | P0-2 | **Real-device Dev Build soak** | Open — no human checklist filled | Complete [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) on EAS Dev Build `.rn` |
-| P0-3 | **Push delivery (APNs / Expo Push)** | Open — API + seam exist; **no `expo-notifications`** | Device receives real push; register/unregister; dual-write plan vs Capacitor |
+| P0-3 | **Push delivery (APNs / FCM on device)** | Partial — `expo-notifications` + `/api/push-token/` client wired; **APNs/FCM delivery not device-proven**; iOS needs Firebase for FCM token | New Dev Build; device receives real push; dual-write plan vs Capacitor; see [`RN_PUSH.md`](./RN_PUSH.md) |
 | P0-4 | **SecureStore refresh soak (real sessions)** | Open — code+CI only | Kill/relaunch, rotation, overnight, 401 recovery on Dev Build |
 | P0-5 | **Bundle ID cutover** | Open — ship under `.rn` only | Rebuild deliberately as `com.wasewase.app` after approval |
 | P0-6 | **Rollback / Capacitor stays live** | Open as ops plan | Phased release; JWT flag off preferred; keep Capacitor installable |

@@ -120,7 +120,7 @@ RN の本番 cutover（元 Bundle ID・本番 API）は **別承認・別作業*
 
 - **Scheme:** `wasewase-dev://` — 設定済み
 - **Associated Domains（Universal Links）:** 未設定（FUTURE）。Capacitor が本番 deep link を維持
-- **Push (`expo-notifications`):** `package.json` に未導入。Dev Client の通知許可はギャップとして残す（このフェーズでは重いネイティブ依存を追加しない）
+- **Push (`expo-notifications`):** 導入済み。詳細は [`RN_PUSH.md`](./RN_PUSH.md)。**ネイティブ変更のため Dev Build の再ビルドが必要**（エージェントは EAS 送信しない）。iOS で Django FCM に載せるには `.rn` 用 Firebase 設定が別途必要。APNs 実配送は未検証。
 
 ---
 
