@@ -25,6 +25,7 @@ test('courses API covers enroll / talk / reviews with mock gate', () => {
     'enrollCourseOffering',
     'unenrollCourseOffering',
     'openCourseTalk',
+    'fetchCourseTalkRoom',
     'leaveCourseTalk',
     'fetchCourseTalkMessages',
     'sendCourseTalkMessage',
@@ -33,6 +34,8 @@ test('courses API covers enroll / talk / reviews with mock gate', () => {
   ]) {
     assert.match(courses, new RegExp(`export async function ${name}`));
   }
+  assert.match(courses, /params\.day/);
+  assert.match(courses, /params\.period/);
 
   const mock = read('src/mocks/studentLife.ts');
   for (const name of [

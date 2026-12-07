@@ -8,7 +8,10 @@ on:
       - "cursor/rn-integ-*"
       - "cursor/rn-main-*"
       - "cursor/integ-*"
+      # Align with RN tip push coverage (PR webhook lag recovery).
+      - "cursor/rn-*"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - "main"
       - "cursor/rn-integ-*"

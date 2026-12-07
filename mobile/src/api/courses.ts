@@ -66,7 +66,15 @@ export async function fetchCoursesDiscover(options?: {
 }
 
 export async function fetchCoursesSearch(
-  params: { q?: string; limit?: number } = {},
+  params: {
+    q?: string;
+    limit?: number;
+    day?: number;
+    period?: number;
+    period_kind?: string;
+    semester?: string;
+    year?: number;
+  } = {},
   options?: { signal?: AbortSignal }
 ): Promise<CourseSearchResponse> {
   if (useMock()) {
@@ -75,6 +83,11 @@ export async function fetchCoursesSearch(
   const qs = new URLSearchParams();
   if (params.q) qs.set('q', params.q);
   if (params.limit) qs.set('limit', String(params.limit));
+  if (params.day != null) qs.set('day', String(params.day));
+  if (params.period != null) qs.set('period', String(params.period));
+  if (params.period_kind) qs.set('period_kind', params.period_kind);
+  if (params.semester) qs.set('semester', params.semester);
+  if (params.year != null) qs.set('year', String(params.year));
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
   return apiRequest<CourseSearchResponse>({
     method: 'GET',
@@ -151,6 +164,23 @@ export async function openCourseTalk(
   return apiRequest<CourseTalkPayload>({
     method: options?.method ?? 'POST',
     path: `/api/v1/courses/offerings/${offeringId}/talk/`,
+    signal: options?.signal,
+  });
+}
+
+/** GET room by id (member only) — used when deep-linking without offering cache. */
+export async function fetchCourseTalkRoom(
+  roomId: number,
+  options?: { signal?: AbortSignal }
+): Promise<CourseTalkPayload> {
+  if (useMock()) {
+    // Mock rooms use deterministic ids derived from offering (see studentLife mocks).
+    const offeringId = roomId >= 9000 ? roomId - 9000 : 801;
+    return mockOpenCourseTalk(offeringId);
+  }
+  return apiRequest<CourseTalkPayload>({
+    method: 'GET',
+    path: `/api/v1/courses/talk/${roomId}/`,
     signal: options?.signal,
   });
 }

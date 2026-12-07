@@ -11,6 +11,7 @@ on:
       - "cursor/native-*"
       - "cursor/iphone-*"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - "cursor/rn-*"
       - "cursor/integ-*"

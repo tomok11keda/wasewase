@@ -44,6 +44,9 @@ test('dev seed includes a course offering for discover smoke', () => {
   assert.match(seed, /CourseOffering/);
   assert.match(seed, /CourseReview/);
   assert.match(seed, /COURSE_OFFERING_ID/);
+  assert.match(seed, /ミクロ経済学入門/);
+  assert.match(seed, /join_course_talk/);
+  assert.match(seed, /seed-flea|FLEA_CATALOG/);
 });
 
 test('verify:iphone:once documents tunnel vs API', () => {

@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
+import { ApiClientError } from '@/src/api/client';
 import {
   enrollCourseOffering,
   fetchCourseOfferingDetail,
@@ -137,8 +138,20 @@ export default function CourseDetailScreen() {
       });
       router.push(`/courses/talk/${data.room.id}`);
     },
-    onError: () => setActionError('授業トークを開けませんでした'),
+    onError: (err: Error) => {
+      const code = err instanceof ApiClientError ? err.code : '';
+      setActionError(
+        code === 'not_found'
+          ? 'この授業のトークは利用できません'
+          : code === 'forbidden' || code === 'authentication_required'
+            ? '授業トークを開くにはログインが必要です'
+            : '授業トークを開けませんでした。通信環境を確認して再試行してください。'
+      );
+    },
   });
+
+  const hasOwnReview = reviews.some((r) => r.is_own);
+  const reviewCount = summary?.count ?? reviews.length;
 
   const reviewMutation = useMutation({
     mutationFn: () =>
@@ -268,13 +281,32 @@ export default function CourseDetailScreen() {
                 </Pressable>
               </View>
 
+              {canReview && !hasOwnReview ? (
+                <Pressable
+                  style={styles.reviewCta}
+                  onPress={() => setShowReviewForm(true)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.reviewCtaTitle}>口コミを書く</Text>
+                  <Text style={styles.reviewCtaLead}>
+                    {reviewCount === 0
+                      ? '最初の口コミを投稿して、後輩の履修判断を助けましょう'
+                      : 'あなたの履修体験を共有してください（特典の捏造はありません）'}
+                  </Text>
+                </Pressable>
+              ) : null}
+
               {canReview ? (
                 <Pressable
                   style={styles.reviewToggle}
                   onPress={() => setShowReviewForm((v) => !v)}
                 >
                   <Text style={styles.reviewToggleText}>
-                    {showReviewForm ? '口コミフォームを閉じる' : '口コミを書く'}
+                    {showReviewForm
+                      ? '口コミフォームを閉じる'
+                      : hasOwnReview
+                        ? '口コミを編集・再投稿'
+                        : '口コミフォームを開く'}
                   </Text>
                 </Pressable>
               ) : (
@@ -357,7 +389,17 @@ export default function CourseDetailScreen() {
           </View>
         )}
         ListEmptyComponent={
-          <Text style={styles.empty}>まだ口コミはありません</Text>
+          <View style={styles.emptyBlock}>
+            <Text style={styles.empty}>まだ口コミはありません</Text>
+            {canReview && !hasOwnReview ? (
+              <Pressable
+                style={[styles.btn, styles.btnPrimary]}
+                onPress={() => setShowReviewForm(true)}
+              >
+                <Text style={styles.btnPrimaryText}>最初の口コミを書く</Text>
+              </Pressable>
+            ) : null}
+          </View>
         }
       />
     </SafeAreaView>
@@ -427,9 +469,27 @@ const styles = StyleSheet.create({
     backgroundColor: brand.canvas,
   },
   btnOutlineText: { color: brand.ink, fontWeight: '700' },
+  reviewCta: {
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: brand.wineSoft,
+    gap: 4,
+  },
+  reviewCtaTitle: {
+    ...typography.section,
+    color: brand.wine,
+    fontWeight: '700',
+  },
+  reviewCtaLead: { ...typography.meta, color: brand.ink },
   reviewToggle: { marginTop: spacing.sm, paddingVertical: spacing.xs },
   reviewToggleText: { ...typography.meta, color: brand.wine, fontWeight: '700' },
   hint: { ...typography.meta, color: brand.muted, marginTop: spacing.xs },
+  emptyBlock: {
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
   reviewForm: {
     marginTop: spacing.sm,
     gap: spacing.sm,

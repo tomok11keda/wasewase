@@ -6,7 +6,10 @@ on:
   push:
     branches:
       - "cursor/integ-*"
+      # Keep RN tip pushes covered if PR webhook delivery lags (seen on #66).
+      - "cursor/rn-*"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - "main"
       - "cursor/integ-*"
