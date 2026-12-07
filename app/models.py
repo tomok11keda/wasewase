@@ -3403,3 +3403,52 @@ class SponsoredAdPlacement(models.Model):
 
     def __str__(self) -> str:
         return f"{self.ad_id}:{self.placement}"
+
+class NativeRefreshToken(models.Model):
+    """Opaque rotating refresh tokens for the native (Expo) client.
+
+    Access JWTs are short-lived and not stored. Refresh secrets are hashed at rest.
+    Reuse of a revoked token in the same family revokes the entire family.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="native_refresh_tokens",
+    )
+    # SHA-256 hex digest of the opaque refresh secret (never store plaintext).
+    token_hash = models.CharField(max_length=64, unique=True, db_index=True)
+    family_id = models.UUIDField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+    revoked_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    replaced_by = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="replaces",
+    )
+    user_agent = models.CharField(max_length=256, blank=True, default="")
+    # Optional client-provided device label for account-switch UX (not push).
+    device_label = models.CharField(max_length=64, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "family_id"], name="app_nativer_user_id_family_idx"),
+            models.Index(fields=["user", "revoked_at"], name="app_nativer_user_id_revoke_idx"),
+        ]
+
+    def __str__(self) -> str:
+        state = "revoked" if self.revoked_at else "active"
+        return f"NativeRefreshToken(user={self.user_id}, {state})"
+
+    @property
+    def is_active(self) -> bool:
+        from django.utils import timezone
+
+        if self.revoked_at is not None:
+            return False
+        return self.expires_at > timezone.now()
+

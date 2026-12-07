@@ -279,8 +279,13 @@ MIDDLEWARE = [
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    # Cookie-less + cryptographically valid access JWT only → CSRF skip.
+    # Session-cookie requests never skip CSRF via Bearer (see security matrix tests).
+    'app.native_bearer_middleware.NativeBearerCsrfExemptMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    # Attach request.user from access JWT when session is anonymous (session wins).
+    'app.native_bearer_middleware.NativeBearerAuthenticationMiddleware',
     'app.middleware.LastSeenMiddleware',
     'app.middleware.BrowseModeGateMiddleware',
     # Convert /api/v1/* login redirects (gate + @login_required) to JSON 401
@@ -605,6 +610,18 @@ WASE_INFEED_ADS_APP_ONLY = env.bool("WASE_INFEED_ADS_APP_ONLY", default=True)
 # 本番は必ず False。True にしても is_active な在庫が無ければ枠は出ない。
 # ---------------------------------------------------------------------------
 WASE_SPONSOR_ADS_ENABLED = env.bool("WASE_SPONSOR_ADS_ENABLED", default=False)
+
+# ---------------------------------------------------------------------------
+# Native (Expo) JWT auth — disabled by default. SPA session auth unchanged.
+# Production must set WASE_JWT_SIGNING_KEY independently of SECRET_KEY.
+# ---------------------------------------------------------------------------
+WASE_NATIVE_JWT_AUTH_ENABLED = env.bool("WASE_NATIVE_JWT_AUTH_ENABLED", default=False)
+WASE_JWT_SIGNING_KEY = _env("WASE_JWT_SIGNING_KEY")
+WASE_JWT_ACCESS_TTL_SECONDS = env.int("WASE_JWT_ACCESS_TTL_SECONDS", default=900)
+WASE_JWT_REFRESH_TTL_SECONDS = env.int(
+    "WASE_JWT_REFRESH_TTL_SECONDS", default=60 * 60 * 24 * 30
+)
+WASE_JWT_PENDING_TTL_SECONDS = env.int("WASE_JWT_PENDING_TTL_SECONDS", default=900)
 
 # 団体あたり同時に有効な団体チャット数。後から環境変数で上げられる。
 MAX_ACTIVE_ORGANIZATION_CHATS = env.int("MAX_ACTIVE_ORGANIZATION_CHATS", default=12)
