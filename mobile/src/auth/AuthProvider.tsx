@@ -149,7 +149,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Best-effort server revoke; always clear local.
     }
-    void ensurePushUnregister();
+    // Await DELETE /api/push-token/ while Bearer JWT is still available.
+    // Fire-and-forget before clearTokens raced to 401 and left DevicePushToken rows.
+    try {
+      await ensurePushUnregister();
+    } catch {
+      // Best-effort unregister; always clear local session.
+    }
     await clearTokens();
     setMemoryAccessToken(null);
     setMe(null);

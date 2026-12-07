@@ -27,7 +27,12 @@ test('RN registers FCM only — not Expo Push Token API', () => {
 
 test('logout unregisters; bootstrap wires tap + auth register', () => {
   const auth = read('mobile/src/auth/AuthProvider.tsx');
-  assert.match(auth, /ensurePushUnregister/);
+  assert.match(auth, /await ensurePushUnregister\(\)/);
+  const logoutIdx = auth.indexOf('const logout');
+  const unregisterIdx = auth.indexOf('await ensurePushUnregister()', logoutIdx);
+  const clearIdx = auth.indexOf('await clearTokens()', logoutIdx);
+  assert.ok(logoutIdx >= 0 && unregisterIdx > logoutIdx);
+  assert.ok(clearIdx > unregisterIdx, 'unregister must run before clearTokens');
   const boot = read('mobile/src/push/PushNotificationBootstrap.tsx');
   assert.match(boot, /addNotificationResponseReceivedListener/);
   assert.match(boot, /ensurePushRegistration/);
