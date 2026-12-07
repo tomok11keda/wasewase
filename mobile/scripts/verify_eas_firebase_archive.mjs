@@ -128,12 +128,20 @@ test('fingerprint helper reports presence without dumping contents', () => {
 
 test('Mac inspect script exists and never cats plist contents', () => {
   const script = join(root, 'scripts/check_eas_firebase_archive.sh');
+  const sim = join(root, 'scripts/simulate_eas_archive.mjs');
   assert.ok(existsSync(script));
+  assert.ok(existsSync(sim));
   const text = read(script);
-  assert.match(text, /eas build:inspect/);
+  assert.match(text, /simulate_eas_archive\.mjs/);
+  assert.match(text, /eas build:inspect|build:inspect/);
   assert.match(text, /GoogleService-Info\.plist/);
+  assert.match(text, /git root|repository root/i);
   assert.doesNotMatch(text, /\bcat\b.*plist/);
   assert.doesNotMatch(text, /plutil\s+-p/);
+  const simText = read(sim);
+  assert.match(simText, /\.easignore/);
+  assert.match(simText, /sha256_12/);
+  assert.doesNotMatch(simText, /console\.log\([^)]*readFileSync/);
 });
 
 console.log('eas firebase archive verify OK');
