@@ -54,13 +54,15 @@ iOS/Android とも最終配送は FCM（iOS は FCM が APNs にブリッジ）�
 - 実機ビルド環境: Xcode **≥ 26.2**（firebase-ios-sdk 13.x）
 - iOS FCM: `registerDeviceForRemoteMessages` → `getToken()`（APNs→FCM）。Simulator では実 APNs 不可
 
-**現状ギャップ:** `mobile/config/firebase/` に `GoogleService-Info.plist` / `google-services.json` は **未配置**（README + `.gitignore` のみ）。無いビルドでは iOS FCM 登録はスキップされる。ネイティブビルド成功は未実施のため主張しない。
+**現状ギャップ:** リポジトリには Firebase 設定を **コミットしない**（`.gitignore` 維持）。Mac 上に配置したファイルは repo-root **`.easignore`** の末尾 `!` ルールで EAS アーカイブへ載る。無いビルドでは iOS FCM 登録はスキップ。ネイティブビルド成功は未実施のため主張しない。
 
-1. Firebase ファイルを配置（Bundle ID `com.wasewase.app.rn`）+ APNs key を Firebase にリンク
-2. 人間が `eas build --profile development --platform ios`（エージェントは送信しない）
-3. 日常検証: `npm run verify:iphone:once`（[`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md)）
+1. Firebase ファイルを `mobile/config/firebase/` に配置（Bundle ID `com.wasewase.app.rn`）+ APNs key を Firebase にリンク  
+   （代替: EAS file env `GOOGLE_SERVICES_PLIST` / `GOOGLE_SERVICES_JSON`）
+2. アーカイブ確認（秘密の中身は出さない）: `cd mobile && npm run verify:eas-firebase-archive`
+3. 人間が `eas build --profile development --platform ios`（エージェントは送信しない）
+4. 日常検証: `npm run verify:iphone:once`（[`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md)）
 
-`googleServicesFile` はファイルがあるときだけ `app.config.ts` に載る（CI はシークレット無しで通る）。
+`googleServicesFile` はローカルファイルまたは EAS file env があるときだけ `app.config.ts` に載る（CI はシークレット無しで通る）。
 
 ## 実機配送
 

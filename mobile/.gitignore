@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local EAS archive inspect output (may contain Firebase configs)
+.tmp-eas-archive-inspect/
+.tmp-firebase-fingerprint-test/
