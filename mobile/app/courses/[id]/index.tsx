@@ -10,21 +10,20 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { ApiClientError } from '@/src/api/client';
 import {
   enrollCourseOffering,
   fetchCourseOfferingDetail,
   fetchCourseReviews,
-  openCourseTalk,
   postCourseReview,
   unenrollCourseOffering,
 } from '@/src/api/courses';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
 import type { CourseReview } from '@/src/mocks/studentLife';
+import { routeParamId } from '@/src/ui/routeParams';
+import { StackScreen } from '@/src/ui/StackScreen';
 
 const RATING_KEYS = [
   { key: 'overall_rating', label: '総合' },
@@ -45,8 +44,7 @@ const DEFAULT_RATINGS: Record<RatingKey, number> = {
 };
 
 export default function CourseDetailScreen() {
-  const rawId = useLocalSearchParams<{ id: string }>().id;
-  const offeringId = Number(rawId);
+  const offeringId = routeParamId(useLocalSearchParams<{ id: string }>().id);
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
@@ -123,32 +121,18 @@ export default function CourseDetailScreen() {
     onError: () => setActionError('履修解除に失敗しました'),
   });
 
-  const talkMutation = useMutation({
-    mutationFn: () => openCourseTalk(offeringId),
-    onSuccess: (data) => {
-      setActionError(null);
-      queryClient.setQueryData(queryKeys.courseTalk(data.room.id, userId), {
-        room: data.room,
-        offeringTitle: data.offering?.title || data.room.name,
-        messages: data.messages || [],
-        has_more: Boolean(data.has_more),
-        next_before:
-          data.next_before != null ? Number(data.next_before) : null,
-        can_send: data.room.can_send !== false,
-      });
-      router.push(`/courses/talk/${data.room.id}`);
-    },
-    onError: (err: Error) => {
-      const code = err instanceof ApiClientError ? err.code : '';
-      setActionError(
-        code === 'not_found'
-          ? 'この授業のトークは利用できません'
-          : code === 'forbidden' || code === 'authentication_required'
-            ? '授業トークを開くにはログインが必要です'
-            : '授業トークを開けませんでした。通信環境を確認して再試行してください。'
-      );
-    },
-  });
+  const openTalk = () => {
+    if (status !== 'authenticated') {
+      setActionError('授業トークを開くにはログインが必要です');
+      return;
+    }
+    setActionError(null);
+    // Cap parity: always go through offering-scoped entry so join errors surface.
+    router.push({
+      pathname: '/courses/[id]/talk',
+      params: { id: String(offeringId) },
+    });
+  };
 
   const hasOwnReview = reviews.some((r) => r.is_own);
   const reviewCount = summary?.count ?? reviews.length;
@@ -170,9 +154,9 @@ export default function CourseDetailScreen() {
 
   if (!Number.isFinite(offeringId) || offeringId <= 0) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <StackScreen>
         <Text style={styles.error}>授業IDが不正です</Text>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
@@ -182,17 +166,17 @@ export default function CourseDetailScreen() {
 
   if (loading) {
     return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <StackScreen>
         <View style={styles.center}>
           <ActivityIndicator color={brand.wine} />
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   if (detailQuery.isError && !offering) {
     return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <StackScreen>
         <View style={styles.center}>
           <Text style={styles.error}>授業を読み込めませんでした</Text>
           <Pressable
@@ -205,18 +189,17 @@ export default function CourseDetailScreen() {
             <Text style={styles.retryText}>再試行</Text>
           </Pressable>
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   const busy =
     enrollMutation.isPending ||
     unenrollMutation.isPending ||
-    talkMutation.isPending ||
     reviewMutation.isPending;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <FlashList
         data={reviews}
         keyExtractor={(item: CourseReview) => String(item.id)}
@@ -275,10 +258,10 @@ export default function CourseDetailScreen() {
                 <Pressable
                   style={[styles.btn, styles.btnPrimary]}
                   disabled={busy || status !== 'authenticated'}
-                  onPress={() => talkMutation.mutate()}
-                >
-                  <Text style={styles.btnPrimaryText}>授業トーク</Text>
-                </Pressable>
+                  onPress={openTalk}
+                  >
+                    <Text style={styles.btnPrimaryText}>授業トーク</Text>
+                  </Pressable>
               </View>
 
               {canReview && !hasOwnReview ? (
@@ -402,7 +385,7 @@ export default function CourseDetailScreen() {
           </View>
         }
       />
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 

@@ -12,17 +12,17 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { ApiClientError } from '@/src/api/client';
 import { openCourseTalk } from '@/src/api/courses';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { routeParamId } from '@/src/ui/routeParams';
+import { StackScreen } from '@/src/ui/StackScreen';
 
 export default function CourseTalkByOfferingScreen() {
-  const rawId = useLocalSearchParams<{ id: string }>().id;
-  const offeringId = Number(rawId);
+  const offeringId = routeParamId(useLocalSearchParams<{ id: string }>().id);
   const { status, me } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
@@ -31,7 +31,15 @@ export default function CourseTalkByOfferingScreen() {
   const openMutation = useMutation({
     mutationFn: () => openCourseTalk(offeringId),
     onSuccess: (data) => {
-      queryClient.setQueryData(queryKeys.courseTalk(data.room.id, userId), {
+      const roomId = data?.room?.id;
+      if (!roomId) {
+        throw new ApiClientError({
+          status: 500,
+          code: 'invalid_payload',
+          message: '授業トークのルーム情報が不正です',
+        });
+      }
+      queryClient.setQueryData(queryKeys.courseTalk(roomId, userId), {
         room: data.room,
         offeringTitle: data.offering?.title || data.room.name,
         messages: data.messages || [],
@@ -40,7 +48,10 @@ export default function CourseTalkByOfferingScreen() {
           data.next_before != null ? Number(data.next_before) : null,
         can_send: data.room.can_send !== false,
       });
-      router.replace(`/courses/talk/${data.room.id}`);
+      router.replace({
+        pathname: '/courses/talk/[roomId]',
+        params: { roomId: String(roomId) },
+      });
     },
   });
 
@@ -57,36 +68,51 @@ export default function CourseTalkByOfferingScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, offeringId]);
 
-  const err =
-    openMutation.error instanceof ApiClientError
+  const invalidId = !Number.isFinite(offeringId) || offeringId <= 0;
+  const err = invalidId
+    ? '授業IDが不正です'
+    : openMutation.error instanceof ApiClientError
       ? openMutation.error.message || openMutation.error.code
       : openMutation.isError
         ? '授業トークを開けませんでした'
         : null;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <Stack.Screen options={{ title: '授業トーク' }} />
       <View style={styles.center}>
         {err ? (
           <>
             <Text style={styles.error}>{err}</Text>
-            <Pressable
-              style={styles.retry}
-              onPress={() => {
-                started.current = false;
-                openMutation.reset();
-                started.current = true;
-                openMutation.mutate();
-              }}
-            >
-              <Text style={styles.retryText}>再試行</Text>
-            </Pressable>
+            {!invalidId ? (
+              <Pressable
+                style={styles.retry}
+                onPress={() => {
+                  started.current = false;
+                  openMutation.reset();
+                  started.current = true;
+                  openMutation.mutate();
+                }}
+              >
+                <Text style={styles.retryText}>再試行</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               style={styles.back}
-              onPress={() => router.replace(`/courses/${offeringId}`)}
+              onPress={() => {
+                if (invalidId) {
+                  router.back();
+                  return;
+                }
+                router.replace({
+                  pathname: '/courses/[id]',
+                  params: { id: String(offeringId) },
+                });
+              }}
             >
-              <Text style={styles.backText}>授業詳細へ戻る</Text>
+              <Text style={styles.backText}>
+                {invalidId ? '戻る' : '授業詳細へ戻る'}
+              </Text>
             </Pressable>
           </>
         ) : (
@@ -96,12 +122,11 @@ export default function CourseTalkByOfferingScreen() {
           </>
         )}
       </View>
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: brand.canvas },
   center: {
     flex: 1,
     alignItems: 'center',

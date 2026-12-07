@@ -10,13 +10,13 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { createGroup, fetchGroupCandidates } from '@/src/api/dm';
 import type { DmAuthor } from '@/src/api/dmTypes';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { StackScreen } from '@/src/ui/StackScreen';
 
 export default function GroupCreateScreen() {
   const { me, status } = useAuth();
@@ -68,7 +68,7 @@ export default function GroupCreateScreen() {
 
   if (status !== 'authenticated') {
     return (
-      <SafeAreaView style={styles.safe} edges={['bottom']}>
+      <StackScreen>
         <Stack.Screen options={{ title: 'グループ作成' }} />
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>ログインが必要です</Text>
@@ -77,12 +77,12 @@ export default function GroupCreateScreen() {
             <Text style={styles.primaryBtnText}>ログイン</Text>
           </Pressable>
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <Stack.Screen options={{ title: 'グループ作成' }} />
       <View style={styles.intro}>
         <Text style={styles.hint}>
@@ -192,7 +192,7 @@ export default function GroupCreateScreen() {
           </Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 

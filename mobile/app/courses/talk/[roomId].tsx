@@ -13,7 +13,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import {
@@ -25,6 +24,8 @@ import {
 } from '@/src/api/courses';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { routeParamId } from '@/src/ui/routeParams';
+import { StackScreen, useStackKeyboardOffset } from '@/src/ui/StackScreen';
 import type {
   CourseTalkMessage,
   CourseTalkRoom,
@@ -54,8 +55,7 @@ function messageKey(m: CourseTalkMessage): string {
 }
 
 export default function CourseTalkScreen() {
-  const rawId = useLocalSearchParams<{ roomId: string }>().roomId;
-  const roomId = Number(rawId);
+  const roomId = routeParamId(useLocalSearchParams<{ roomId: string }>().roomId);
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
@@ -63,6 +63,8 @@ export default function CourseTalkScreen() {
   const [draft, setDraft] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [localExtras, setLocalExtras] = useState<CourseTalkMessage[]>([]);
+
+  const keyboardOffset = useStackKeyboardOffset();
 
   const talkQuery = useQuery({
     queryKey: queryKeys.courseTalk(roomId, userId),
@@ -403,31 +405,31 @@ export default function CourseTalkScreen() {
 
   if (!Number.isFinite(roomId) || roomId <= 0) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <StackScreen>
         <Text style={styles.error}>ルームIDが不正です</Text>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   if (status !== 'authenticated') {
     return (
-      <SafeAreaView style={styles.safe}>
+      <StackScreen>
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>ログインが必要です</Text>
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   const canSend = talkQuery.data?.can_send !== false;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <Stack.Screen options={{ title }} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={88}
+        keyboardVerticalOffset={keyboardOffset}
       >
         {talkQuery.isPending && messages.length === 0 ? (
           <View style={styles.center}>
@@ -502,7 +504,7 @@ export default function CourseTalkScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 

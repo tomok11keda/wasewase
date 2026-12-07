@@ -12,13 +12,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { fetchDmMessages, fetchDmRoom, sendDmMessage } from '@/src/api/dm';
 import type { ChatMessage } from '@/src/api/dmTypes';
 import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
+import { routeParamId } from '@/src/ui/routeParams';
+import { StackScreen, useStackKeyboardOffset } from '@/src/ui/StackScreen';
 
 type RoomCache = {
   room: Awaited<ReturnType<typeof fetchDmRoom>>['room'];
@@ -33,8 +34,7 @@ function messageKey(m: ChatMessage): string {
 }
 
 export default function DmRoomScreen() {
-  const rawId = useLocalSearchParams<{ roomId: string }>().roomId;
-  const roomId = Number(rawId);
+  const roomId = routeParamId(useLocalSearchParams<{ roomId: string }>().roomId);
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
@@ -42,6 +42,8 @@ export default function DmRoomScreen() {
   const [draft, setDraft] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [localExtras, setLocalExtras] = useState<ChatMessage[]>([]);
+
+  const keyboardOffset = useStackKeyboardOffset();
 
   const roomQuery = useQuery({
     queryKey: queryKeys.dmRoom(roomId, userId),
@@ -256,31 +258,31 @@ export default function DmRoomScreen() {
 
   if (!Number.isFinite(roomId) || roomId <= 0) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <StackScreen>
         <Text style={styles.error}>ルームIDが不正です</Text>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   if (status !== 'authenticated') {
     return (
-      <SafeAreaView style={styles.safe}>
+      <StackScreen>
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>ログインが必要です</Text>
         </View>
-      </SafeAreaView>
+      </StackScreen>
     );
   }
 
   const canSend = roomQuery.data?.room.can_send !== false;
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
+    <StackScreen>
       <Stack.Screen options={{ title: partnerName }} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={88}
+        keyboardVerticalOffset={keyboardOffset}
       >
         {roomQuery.isPending && messages.length === 0 ? (
           <View style={styles.center}>
@@ -352,7 +354,7 @@ export default function DmRoomScreen() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </StackScreen>
   );
 }
 

@@ -87,5 +87,24 @@ export function resolveNotificationRoute(
   if (dm) {
     return { pathname: '/dm/[roomId]', params: { roomId: dm[1] } };
   }
+  // Course talk (Capacitor spa_path: /courses/:offeringId/talk)
+  const courseTalk = path.match(/^\/courses\/(\d+)\/talk\/?$/);
+  if (courseTalk) {
+    return {
+      pathname: '/courses/[id]/talk',
+      params: { id: courseTalk[1] },
+    };
+  }
+  const course = path.match(/^\/courses\/(\d+)\/?$/);
+  if (course) {
+    return { pathname: '/courses/[id]', params: { id: course[1] } };
+  }
+  const fleaChat = path.match(/^\/flea\/chats\/(\d+)\/?$/);
+  if (fleaChat) {
+    return {
+      pathname: '/flea/chats/[roomId]',
+      params: { roomId: fleaChat[1] },
+    };
+  }
   return null;
 }
