@@ -413,7 +413,12 @@ export default function ProfileScreen() {
           <TimetableReadOnlyGrid slots={timetableQuery.data?.slots ?? {}} />
           <Pressable
             style={styles.openFull}
-            onPress={() => router.push(`/timetable/user/${profileId}`)}
+            onPress={() =>
+              router.push({
+                pathname: '/timetable/user/[userPk]',
+                params: { userPk: profileId },
+              })
+            }
           >
             <Text style={styles.openFullText}>全画面で見る</Text>
           </Pressable>
