@@ -2,6 +2,8 @@
  * Notifications API — SPA-compatible `/api/v1/notifications/*`.
  */
 
+import type { Href } from 'expo-router';
+
 import { apiConfig } from '@/src/api/config';
 import { apiRequest } from '@/src/api/client';
 import type {
@@ -63,17 +65,27 @@ export async function markNotificationsRead(): Promise<NotificationsMarkReadPayl
 /**
  * Heuristic native route from SPA spa_path when parseable.
  * Returns null when we should leave navigation alone / unsupported.
+ *
+ * Object Hrefs (`pathname` + `params`) satisfy Expo Router typed routes for
+ * dynamic segments; a plain `string` does not once `.expo/types/router.d.ts`
+ * is generated.
  */
 export function resolveNotificationRoute(
   spaPath: string | null | undefined
-): string | null {
+): Href | null {
   if (!spaPath) return null;
   const path = spaPath.split('?')[0]?.trim() || '';
   const post = path.match(/^\/posts\/(\d+)\/?$/);
-  if (post) return `/posts/${post[1]}`;
+  if (post) {
+    return { pathname: '/posts/[id]', params: { id: post[1] } };
+  }
   const user = path.match(/^\/users\/(\d+)\/?$/);
-  if (user) return `/users/${user[1]}`;
+  if (user) {
+    return { pathname: '/users/[id]', params: { id: user[1] } };
+  }
   const dm = path.match(/^\/dm\/(\d+)\/?$/);
-  if (dm) return `/dm/${dm[1]}`;
+  if (dm) {
+    return { pathname: '/dm/[roomId]', params: { roomId: dm[1] } };
+  }
   return null;
 }
