@@ -45,3 +45,99 @@ export async function fetchMe(): Promise<MePayload> {
   });
   return res.me;
 }
+
+export async function signup(input: {
+  email: string;
+  password1: string;
+  password2: string;
+  accept_terms: boolean;
+}): Promise<{
+  ok: true;
+  pending_token: string;
+  masked_email: string;
+  message: string;
+}> {
+  return apiRequest({
+    method: 'POST',
+    path: '/api/v1/native/auth/signup/',
+    body: input,
+    skipAuth: true,
+  });
+}
+
+export async function verifySignup(input: {
+  pending_token: string;
+  code: string;
+}): Promise<TokenPairResponse> {
+  return apiRequest({
+    method: 'POST',
+    path: '/api/v1/native/auth/verify/',
+    body: input,
+    skipAuth: true,
+  });
+}
+
+export async function resendSignupOtp(pending_token: string): Promise<{
+  ok: true;
+  pending_token: string;
+  masked_email: string;
+}> {
+  return apiRequest({
+    method: 'POST',
+    path: '/api/v1/native/auth/verify/resend/',
+    body: { pending_token },
+    skipAuth: true,
+  });
+}
+
+export async function requestPasswordReset(email: string): Promise<{
+  ok: true;
+  reset_token: string;
+  masked_email: string;
+}> {
+  return apiRequest({
+    method: 'POST',
+    path: '/api/v1/native/auth/password-reset/',
+    body: { email },
+    skipAuth: true,
+  });
+}
+
+export async function verifyPasswordReset(input: {
+  reset_token: string;
+  code: string;
+}): Promise<{ ok: true; reset_verified_token: string }> {
+  return apiRequest({
+    method: 'POST',
+    path: '/api/v1/native/auth/password-reset/verify/',
+    body: input,
+    skipAuth: true,
+  });
+}
+
+export async function setPasswordAfterReset(input: {
+  reset_verified_token: string;
+  password1: string;
+  password2: string;
+}): Promise<{ ok: true; message: string }> {
+  return apiRequest({
+    method: 'POST',
+    path: '/api/v1/native/auth/password-reset/set/',
+    body: input,
+    skipAuth: true,
+  });
+}
+
+export async function switchLinkedProfile(input: {
+  userId: number;
+  refreshToken?: string;
+}): Promise<TokenPairResponse> {
+  return apiRequest({
+    method: 'POST',
+    path: '/api/v1/native/auth/switch-profile/',
+    body: {
+      user_id: input.userId,
+      refresh_token: input.refreshToken,
+    },
+  });
+}

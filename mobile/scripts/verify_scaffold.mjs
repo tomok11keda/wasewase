@@ -31,10 +31,11 @@ test('live network stays disabled in api config', () => {
 });
 
 test('home and discover use mock repositories', () => {
-  assert.match(read('app/(tabs)/index.tsx'), /fetchMockHomeFeed/);
+  assert.match(read('app/(tabs)/index.tsx'), /fetchHomeTimeline/);
   assert.match(read('app/(tabs)/index.tsx'), /FlashList/);
   assert.match(read('app/(tabs)/discover.tsx'), /fetchMockDiscover/);
   assert.match(read('src/mocks/homeFeed.ts'), /モック/);
+  assert.ok(existsSync(join(root, 'src/api/timeline.ts')));
 });
 
 test('query provider and secure storage seams exist', () => {
