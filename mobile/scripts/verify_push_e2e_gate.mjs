@@ -101,8 +101,22 @@ test('verify:iphone:once documents push E2E without claiming delivery', () => {
   assert.match(once, /WASE_START_API_TUNNEL|trycloudflare|WASE_API_PUBLIC_BASE/);
   const pkg = JSON.parse(read('mobile/package.json'));
   assert.equal(typeof pkg.scripts['verify:push:e2e'], 'string');
+  assert.equal(typeof pkg.scripts['verify:push:delivery'], 'string');
   assert.equal(typeof pkg.scripts['doctor:push'], 'string');
+  assert.equal(typeof pkg.scripts['probe:push:send'], 'string');
   assert.equal(typeof pkg.scripts['stop:iphone:dev'], 'string');
+});
+
+test('delivery once script refuses prod and never dumps secrets', () => {
+  const sh = read('mobile/scripts/verify_push_delivery_once.sh');
+  assert.match(sh, /REFUSING.*DATABASE_URL|REFUSING: DATABASE_URL/);
+  assert.match(sh, /wasewase\.onrender\.com/);
+  assert.match(sh, /send_dev_push_probe|probe:push/);
+  assert.match(sh, /contents not printed|no secrets/i);
+  assert.doesNotMatch(sh, /print\(.*FIREBASE_CREDENTIALS_JSON/);
+  const diag = read('mobile/src/dev/DevDiagnostics.tsx');
+  assert.match(diag, /pushFcmPrefix|getLastRegisteredPushToken/);
+  assert.match(diag, /slice\(0,\s*8\)/);
 });
 
 test('E2E docs exist and mark device items as 実機未検証', () => {
