@@ -1,0 +1,69 @@
+# EAS project archive rules (repo root).
+# When this file exists, EAS CLI uses it INSTEAD OF every .gitignore.
+# Keep secrets out of the upload; re-include only RN Firebase configs at the end.
+# Docs: https://docs.expo.dev/build-reference/easignore/
+
+# --- From root .gitignore (Firebase plist rule intentionally omitted; see bottom) ---
+.venv/
+__pycache__/
+*.pyc
+db.sqlite3
+.data/
+media/
+staticfiles/
+.env
+.env.local
+mobile/.env.local
+node_modules/
+.capacitor/
+frontend/dist/
+frontend/node_modules/
+.DS_Store
+.expo/
+mobile/.expo/
+
+# --- From mobile/.gitignore ---
+mobile/node_modules/
+mobile/dist/
+mobile/web-build/
+mobile/expo-env.d.ts
+mobile/.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+*.pem
+.env*.local
+*.tsbuildinfo
+/ios
+/android
+mobile/ios
+mobile/android
+mobile/.tmp-eas-archive-inspect/
+mobile/.tmp-firebase-fingerprint-test/
+
+# --- Extra bulk / tooling never needed on EAS workers ---
+.git/
+.worktrees/
+frontend/
+coverage/
+**/.DS_Store
+**/*.sqlite3
+
+# --- Default: keep Firebase / plist dumps out (same intent as mobile/config/firebase/.gitignore) ---
+*.plist
+**/google-services.json
+GoogleService-Info.plist
+
+# --- Re-include only the Dev Client Firebase configs (must stay last) ---
+# Local Mac files stay gitignored; .easignore lets EAS archive them for Dev Builds.
+# Prefer EAS file env vars (GOOGLE_SERVICES_PLIST / GOOGLE_SERVICES_JSON) when files
+# are not on the machine that runs `eas build` — see mobile/config/firebase/README.md.
+!mobile/config/firebase/GoogleService-Info.plist
+!mobile/config/firebase/google-services.json

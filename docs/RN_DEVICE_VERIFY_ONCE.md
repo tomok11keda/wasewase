@@ -4,7 +4,7 @@
 
 Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** の人間作業。
 
-基準 tip: `main` @ `d220e24`（#57/#58/#60 land 後）
+基準 tip: `main` @ `50b0941`（typed routes #62 land 後）
 
 ---
 
@@ -12,9 +12,12 @@ Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** �
 
 1. **Firebase 配置** — `com.wasewase.app.rn` 用に  
    `mobile/config/firebase/GoogleService-Info.plist` と  
-   `mobile/config/firebase/google-services.json` を置く。  
+   `mobile/config/firebase/google-services.json` を置く（Git には入れない）。  
    APNs Auth Key を Firebase iOS アプリにリンクする。  
-   （現状リポジトリには **未配置**。無いと iOS FCM トークンは取得できない。）
+   その後アーカイブに載ることを確認（中身は表示しない）:
+   ```bash
+   cd mobile && npm run verify:eas-firebase-archive
+   ```
 2. **Dev Build 1 回**（エージェントは送信しない）  
    ```bash
    cd mobile && npm ci

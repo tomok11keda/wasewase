@@ -88,11 +88,14 @@ Development Build は **EAS Update / OTA を使いません**。
 - `ITSAppUsesNonExemptEncryption: false`（標準 TLS のみ・輸出コンプライアンス質問スキップ）
 - **`expo-dev-client` は SDK 58 系の `~58.0.x` を使う**（古い `~6.0.x` は RN 0.88 で削除された `RCTCxxBridge` を参照し Xcode が落ちる）
 - `version` は数値のみ（`2.0.0`）。`2.0.0-dev` は Apple の CFBundleShortVersionString 非準拠
+- **Firebase:** 設定ファイルは Git に入れない。repo-root `.easignore` が `GoogleService-Info.plist` / `google-services.json` だけを EAS アーカイブへ再含有する。代替は EAS file env（`GOOGLE_SERVICES_PLIST` / `GOOGLE_SERVICES_JSON`）。詳細は [`mobile/config/firebase/README.md`](../mobile/config/firebase/README.md)。
 
 ```bash
 cd mobile
 # もし expo-updates が誤って入っていたら:
 npm uninstall expo-updates
+# Firebase がアーカイブに載るか確認（中身は出さない・ビルドは送らない）
+npm run verify:eas-firebase-archive
 # 設定確認
 npx expo config --type public
 eas build --profile development --platform ios --non-interactive

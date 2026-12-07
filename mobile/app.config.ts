@@ -16,13 +16,22 @@ import type { ExpoConfig, ConfigContext } from 'expo/config';
  */
 
 // CJS helper avoids needing @types/node in app.config.ts for Expo's loader.
+// Local files (via .easignore) or EAS file env vars both count as "present".
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const firebasePresent = require('./config/firebase/present.cjs') as {
   ios: boolean;
   android: boolean;
+  resolveIosPath: () => string | null;
+  resolveAndroidPath: () => string | null;
 };
 const hasIosGoogleServices = Boolean(firebasePresent.ios);
 const hasAndroidGoogleServices = Boolean(firebasePresent.android);
+const iosGoogleServicesFile =
+  firebasePresent.resolveIosPath?.() ||
+  './config/firebase/GoogleService-Info.plist';
+const androidGoogleServicesFile =
+  firebasePresent.resolveAndroidPath?.() ||
+  './config/firebase/google-services.json';
 
 export default ({ config }: ConfigContext): ExpoConfig => {
   const apiBase =
@@ -110,7 +119,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         'aps-environment': 'development',
       },
       ...(hasIosGoogleServices
-        ? { googleServicesFile: './config/firebase/GoogleService-Info.plist' }
+        ? { googleServicesFile: iosGoogleServicesFile }
         : {}),
     },
     android: {
@@ -123,7 +132,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       predictiveBackGestureEnabled: false,
       package: 'com.wasewase.app.rn',
       ...(hasAndroidGoogleServices
-        ? { googleServicesFile: './config/firebase/google-services.json' }
+        ? { googleServicesFile: androidGoogleServicesFile }
         : {}),
     },
     web: {
