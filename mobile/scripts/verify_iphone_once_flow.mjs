@@ -34,8 +34,10 @@ test('device once doc covers tunnel vs API', () => {
   const doc = readRepo('docs/RN_DEVICE_VERIFY_ONCE.md');
   assert.match(doc, /Tunnel ≠ API|Expo Tunnel と Django/);
   assert.match(doc, /trycloudflare/);
-  assert.match(doc, /7a3bfe6|#64/);
+  // Tip SHA/PR number advances; keep structural anchors only.
+  assert.match(doc, /基準 tip:.*`main`/);
   assert.match(doc, /smoke_real_api/);
+  assert.match(doc, /見つける|時間割|授業トーク|フリマ/);
 });
 
 console.log('iphone once flow verify OK');
