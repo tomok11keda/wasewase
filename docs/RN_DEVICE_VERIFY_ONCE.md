@@ -46,7 +46,15 @@ Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** �
 
 ### キャンパス Wi‑Fi 向け（任意）
 
-別ターミナルでローカル Django だけをトンネルし、本番ドメインは使わない:
+**推奨（1 コマンド）:** Django 用 Cloudflare Quick Tunnel をスクリプトが起動し、
+`mobile/.env.local` と DEBUG 限定 `ALLOWED_HOSTS`（`.trycloudflare.com` 等。本番 `*` 禁止）へ同期する。
+
+```bash
+WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:iphone:once
+# 停止: Ctrl-C または npm run stop:iphone:dev
+```
+
+手動（従来）:
 
 ```bash
 # Terminal A — after verify:iphone:once started Django, or manually:
@@ -60,7 +68,8 @@ WASE_EXPO_TUNNEL=1 \
 npm run verify:iphone:once
 ```
 
-`EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API=1` は `*.trycloudflare.com` / `*.ngrok*` / `*.loca.lt` のみ許可し、`wasewase.onrender.com` は拒否します。
+`EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API=1` は `*.trycloudflare.com` / `*.ngrok*` / `*.loca.lt` のみ許可し、`wasewase.onrender.com` は拒否します。  
+Push E2E: [`RN_PUSH_E2E.md`](./RN_PUSH_E2E.md)
 
 ---
 
@@ -113,11 +122,13 @@ EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000 npm run smoke:real-api
 | 7 | 授業: 検索（ミクロ等）・詳細・授業トーク開く・口コミ CTA | |
 | 8 | フリマ: 2列写真グリッド・詳細写真・売り切れ表示・出品 | |
 | 8b | 見つける: 空検索で発見ハブ（話題/授業/フリマ）→ 検索切替 | |
-| 9 | 通知許可 → Push 登録（Dev Diagnostics / `DevicePushToken`） | |
-| 10 | ログアウトでトークン解除 | |
-| 11 | （任意）テスト Push 受信 → タップ遷移 | |
+| 9 | 通知許可 → FCM 取得 → Push 登録（Dev Diagnostics / `DevicePushToken`） | 実機未検証 |
+| 10 | ログアウトでトークン解除 / 再ログイン再登録 | 実機未検証 |
+| 11 | `send_dev_push_probe --send` → foreground / background / terminated 受信 | 実機未検証 |
+| 12 | 通知タップ → deep link 画面 | 実機未検証 |
 
 Push **配送**はローカル Django に Firebase Admin + `PUSH_NOTIFICATIONS_ENABLED=1` が必要。  
+`npm run doctor:push` で資格情報の有無のみ確認（秘密は出さない）。  
 **実機未検証を成功扱いしない。**
 
 ---

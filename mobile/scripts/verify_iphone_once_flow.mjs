@@ -28,6 +28,16 @@ test('dev_iphone_api refuses production API override and runs smoke', () => {
   assert.match(sh, /EXPO_PUBLIC_ALLOW_DEV_TUNNEL_API/);
   assert.match(sh, /WASE_EXPO_TRANSPORT/);
   assert.match(sh, /REFUSING production/);
+  assert.match(sh, /WASE_START_API_TUNNEL/);
+  assert.match(sh, /WASE_DEV_TUNNEL_HOSTS/);
+  assert.match(sh, /trap cleanup_on_exit/);
+});
+
+test('verify once documents auto API tunnel + push E2E checklist', () => {
+  const once = read('scripts/verify_iphone_once.sh');
+  assert.match(once, /WASE_START_API_TUNNEL/);
+  assert.match(once, /RN_PUSH_E2E/);
+  assert.match(once, /send_dev_push_probe|doctor:push/);
 });
 
 test('device once doc covers tunnel vs API', () => {

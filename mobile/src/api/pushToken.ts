@@ -27,7 +27,10 @@ export async function registerPushToken(
   });
 }
 
-export async function unregisterPushToken(token: string): Promise<{
+export async function unregisterPushToken(
+  token: string,
+  options?: { signal?: AbortSignal }
+): Promise<{
   ok: boolean;
   removed: boolean;
 }> {
@@ -39,5 +42,6 @@ export async function unregisterPushToken(token: string): Promise<{
     method: 'DELETE',
     path: '/api/push-token/',
     body: { token },
+    signal: options?.signal,
   });
 }

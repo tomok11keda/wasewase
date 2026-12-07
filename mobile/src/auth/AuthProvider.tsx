@@ -149,7 +149,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       // Best-effort server revoke; always clear local.
     }
-    void ensurePushUnregister();
+    // Await DELETE /api/push-token/ while Bearer JWT is still available.
+    // Bound wait so hung FCM/native or network never blocks local logout.
+    const unregisterAbort = new AbortController();
+    const unregisterTimer = setTimeout(() => unregisterAbort.abort(), 4000);
+    try {
+      await Promise.race([
+        ensurePushUnregister({ signal: unregisterAbort.signal }),
+        new Promise<never>((_, reject) => {
+          unregisterAbort.signal.addEventListener(
+            'abort',
+            () => reject(new Error('push_unregister_timeout')),
+            { once: true }
+          );
+        }),
+      ]);
+    } catch {
+      // Best-effort unregister (fail/timeout); always clear local session.
+    } finally {
+      clearTimeout(unregisterTimer);
+    }
     await clearTokens();
     setMemoryAccessToken(null);
     setMe(null);

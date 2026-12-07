@@ -196,6 +196,21 @@ else:
         "本番では環境変数 DJANGO_ALLOWED_HOSTS または RENDER_EXTERNAL_HOSTNAME を設定してください。"
     )
 
+# DEBUG-only: accept ephemeral HTTPS tunnel hostnames without using "*".
+# Leading-dot suffixes match subdomains (Django ALLOWED_HOSTS semantics).
+# Never enable in production (DEBUG=False already blocks "*"; this is also gated).
+_DEV_TUNNEL_HOST_SUFFIXES = (
+    ".trycloudflare.com",
+    ".ngrok-free.app",
+    ".ngrok-free.dev",
+    ".ngrok.io",
+    ".loca.lt",
+)
+if DEBUG and env.bool("WASE_DEV_TUNNEL_HOSTS", default=False):
+    for _suffix in _DEV_TUNNEL_HOST_SUFFIXES:
+        if _suffix not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_suffix)
+
 _csrf_origins = env("DJANGO_CSRF_TRUSTED_ORIGINS", default="")
 if _csrf_origins:
     CSRF_TRUSTED_ORIGINS = [
