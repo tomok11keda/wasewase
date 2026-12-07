@@ -91,12 +91,15 @@ test('dev build docs and scripts exist', () => {
   assert.match(sh, /REFUSING/);
 });
 
-test('expo-notifications is required for RN push (rebuild Dev Build)', () => {
+test('expo-notifications + RNFirebase required for RN push (rebuild Dev Build)', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.match(pkg.dependencies['expo-notifications'], /^~?58\./);
+  assert.ok(pkg.dependencies['@react-native-firebase/messaging']);
   const cfg = read('app.config.ts');
   assert.match(cfg, /'expo-notifications'/);
+  assert.match(cfg, /@react-native-firebase\/messaging/);
   assert.ok(existsSync(join(repo, 'docs/RN_PUSH.md')));
+  assert.ok(existsSync(join(repo, 'docs/RN_DEVICE_VERIFY_ONCE.md')));
 });
 
 console.log('dev build verify OK');

@@ -6,24 +6,24 @@ import type { ExpoConfig, ConfigContext } from 'expo/config';
  * Bundle ID: com.wasewase.app.rn ONLY.
  * Production App Store Capacitor app (com.wasewase.app) is NEVER used here.
  *
- * API base URL:
- *   Set EXPO_PUBLIC_API_BASE_URL to the Mac LAN Django URL
- *   (e.g. http://192.168.x.x:8000). Default is loopback (simulator only).
- *   Production hosts are refused by the client allowlist unless an explicit
- *   cutover lands — do not point Dev Client at wasewase.onrender.com.
- *
- * Deep links:
- *   Custom scheme: wasewase-dev (installed today).
- *   Associated Domains / Universal Links (applinks:wasewase.com etc.): FUTURE —
- *   not configured in this prep; Capacitor owns production deep links until
- *   the RN cutover.
- *
- * Push notifications:
- *   expo-notifications is installed for permission + listeners + tap routing.
- *   Device tokens POST to existing `/api/push-token/` (FCM-only; same as Cap).
- *   iOS FCM tokens require Firebase native config for `.rn` (see docs/RN_PUSH.md).
- *   Rebuild Development Build after changing this plugin — EAS submit is human-only.
+ * Push / FCM:
+ *   - expo-notifications: permission, presentation, tap routing
+ *   - @react-native-firebase/messaging: FCM registration token (iOS+Android)
+ *     when GoogleService-Info.plist / google-services.json are present under
+ *     mobile/config/firebase/ (see docs/RN_PUSH.md). Without those files,
+ *     plugins still install; googleServicesFile is omitted so CI stays green.
+ *   - Tokens POST to existing `/api/push-token/` (FCM-only; Capacitor unchanged)
  */
+
+// CJS helper avoids needing @types/node in app.config.ts for Expo's loader.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const firebasePresent = require('./config/firebase/present.cjs') as {
+  ios: boolean;
+  android: boolean;
+};
+const hasIosGoogleServices = Boolean(firebasePresent.ios);
+const hasAndroidGoogleServices = Boolean(firebasePresent.android);
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const apiBase =
     process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || 'http://127.0.0.1:8000';
@@ -37,14 +37,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     process.env.EAS_BUILD_PROFILE !== 'production' &&
     process.env.EXPO_PUBLIC_CHANNEL !== 'production';
 
-  // EAS project for the RN Dev Client (com.wasewase.app.rn). Not the Capacitor app.
-  // Hardcoded so dynamic app.config.ts still resolves without EAS auto-patching app.json.
   const easProjectId =
     process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() ||
     '3367bca4-a9ea-4131-8598-6a92bc6d2b62';
 
-  // Local HTTP to Django is only for custom development builds (.rn).
-  // Expo Go ignores custom ATS/bundle ID; do not enable NSAllowsArbitraryLoads.
   const iosInfoPlist: Record<string, unknown> = {
     NSLocalNetworkUsageDescription:
       'わせわせ開発ビルドが、同じWi-Fi上のローカル Django サーバに接続します。',
@@ -52,14 +48,10 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       NSAllowsArbitraryLoads: false,
       NSAllowsLocalNetworking: true,
     },
-    // Standard HTTPS-only export compliance skip for App Store Connect / EAS.
-    // No custom/non-exempt crypto beyond OS TLS.
     ITSAppUsesNonExemptEncryption: false,
-    UIBackgroundModes: ['remote-notification'],
+    UIBackgroundModes: ['remote-notification', 'fetch'],
   };
 
-  // Present plugins: SecureStore, Image Picker, Splash, Router, Dev Client,
-  // Notifications (permission strings + APNs entitlement for .rn Dev Build).
   const plugins: ExpoConfig['plugins'] = [
     'expo-router',
     [
@@ -82,21 +74,28 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     [
       'expo-notifications',
       {
-        // Color only applies on Android notification icon tint.
         color: '#891E2B',
         defaultChannel: 'default',
-        // Keep remote notifications enabled so APNs entitlement is present on .rn.
         enableBackgroundRemoteNotifications: true,
       },
     ],
+    // RNFirebase v27 + Expo 58: SPM requires dynamic frameworks.
+    [
+      'expo-build-properties',
+      {
+        ios: {
+          useFrameworks: 'dynamic',
+        },
+      },
+    ],
+    '@react-native-firebase/app',
+    '@react-native-firebase/messaging',
   ];
 
   return {
     ...config,
     name: 'わせわせ Dev',
     slug: 'wasewase',
-    // CFBundleShortVersionString must be numeric (x.y.z). Dev branding is the
-    // display name + .rn bundle id — never put "-dev" in version.
     version: '2.0.0',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
@@ -106,8 +105,13 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       supportsTablet: true,
       bundleIdentifier: 'com.wasewase.app.rn',
       infoPlist: iosInfoPlist,
-      // associatedDomains: FUTURE — Universal Links cutover is separate from
-      // this Development Build prep. Scheme wasewase-dev is enough for now.
+      entitlements: {
+        // Development Builds use sandbox APNs; Xcode/EAS flips for release archives.
+        'aps-environment': 'development',
+      },
+      ...(hasIosGoogleServices
+        ? { googleServicesFile: './config/firebase/GoogleService-Info.plist' }
+        : {}),
     },
     android: {
       adaptiveIcon: {
@@ -118,6 +122,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
       predictiveBackGestureEnabled: false,
       package: 'com.wasewase.app.rn',
+      ...(hasAndroidGoogleServices
+        ? { googleServicesFile: './config/firebase/google-services.json' }
+        : {}),
     },
     web: {
       bundler: 'metro',
@@ -133,14 +140,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       allowLiveNetwork: allowLive,
       useNativeAuthMock: useMock,
       isDevChannel,
+      firebaseConfigPresent: {
+        ios: hasIosGoogleServices,
+        android: hasAndroidGoogleServices,
+      },
       eas: {
         projectId: easProjectId,
       },
     },
-    // OTA / EAS Update is intentionally OFF for Development Builds.
-    // eas.json must NOT set build.*.channel while updates are disabled —
-    // channel forces expo-updates + updates.url, which dynamic config
-    // cannot auto-receive from `eas build` (and we do not want prod OTA).
     updates: {
       enabled: false,
     },

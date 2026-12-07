@@ -1,0 +1,5 @@
+# Real Firebase configs — never commit
+GoogleService-Info.plist
+google-services.json
+*.plist
+!README.md

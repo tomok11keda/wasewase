@@ -6,9 +6,9 @@
  * - Backend stores FCM tokens only; rejects raw APNs hex (`apns_token_not_supported`)
  * - Django sends via firebase-admin FCM — Expo Push tokens must not be registered
  *
- * iOS without Firebase native SDK yields APNs device tokens from
- * `getDevicePushTokenAsync()`; we skip backend registration in that case and
- * document GoogleService-Info + rebuild for FCM on `com.wasewase.app.rn`.
+ * Token acquisition (see fcmToken.ts):
+ * 1. @react-native-firebase/messaging getToken() when Google Services are in the binary
+ * 2. expo-notifications getDevicePushTokenAsync() fallback (Android FCM / iOS APNs)
  */
 
 import { Platform } from 'react-native';
@@ -16,7 +16,11 @@ import { Platform } from 'react-native';
 import { apiConfig } from '@/src/api/config';
 import { ApiClientError } from '@/src/api/client';
 import { registerPushToken, unregisterPushToken } from '@/src/api/pushToken';
-import { isRegisterableFcmToken, isLikelyApnsDeviceToken } from '@/src/push/tokenValidation';
+import {
+  resolveFcmRegistrationToken,
+  subscribeFcmTokenRefresh,
+} from '@/src/push/fcmToken';
+import { isRegisterableFcmToken } from '@/src/push/tokenValidation';
 
 export type PushRegistrationResult =
   | { status: 'unavailable'; reason: string }
@@ -85,26 +89,6 @@ async function requestPermissionIfNeeded(
   return next.status === 'denied' ? 'denied' : 'undetermined';
 }
 
-async function fetchNativeDeviceToken(
-  Notifications: typeof import('expo-notifications')
-): Promise<{ token: string; type: string } | { error: string }> {
-  try {
-    const device = await Notifications.getDevicePushTokenAsync();
-    const raw =
-      typeof device.data === 'string'
-        ? device.data
-        : device.data != null
-          ? String(device.data)
-          : '';
-    if (!raw.trim()) return { error: 'empty_device_token' };
-    return { token: raw.trim(), type: String(device.type || Platform.OS) };
-  } catch (err) {
-    return {
-      error: err instanceof Error ? err.message : 'device_token_failed',
-    };
-  }
-}
-
 async function postToken(token: string): Promise<PushRegistrationResult> {
   if (lastToken === token) {
     return { status: 'registered', token };
@@ -134,8 +118,8 @@ async function postToken(token: string): Promise<PushRegistrationResult> {
 }
 
 /**
- * After login / session restore: ask permission once, fetch device token,
- * register with Django when the token is FCM-shaped.
+ * After login / session restore: ask permission once, fetch FCM token,
+ * register with Django.
  */
 export async function ensurePushRegistration(): Promise<PushRegistrationResult> {
   if (registerInFlight) return registerInFlight;
@@ -167,21 +151,13 @@ export async function ensurePushRegistration(): Promise<PushRegistrationResult> 
       return { status: 'skipped', reason: 'permission_undetermined' };
     }
 
-    const fetched = await fetchNativeDeviceToken(Notifications);
-    if ('error' in fetched) {
-      return { status: 'error', message: fetched.error };
-    }
-
-    if (isLikelyApnsDeviceToken(fetched.token)) {
-      // Do not POST — Django rejects and FCM cannot address raw APNs.
-      return { status: 'skipped', reason: 'apns_token_not_supported' };
-    }
-    if (!isRegisterableFcmToken(fetched.token)) {
-      return { status: 'skipped', reason: 'token_not_fcm_compatible' };
+    const resolved = await resolveFcmRegistrationToken();
+    if (!resolved.ok) {
+      return { status: 'skipped', reason: resolved.reason };
     }
 
     attachTokenRefreshListener();
-    return postToken(fetched.token);
+    return postToken(resolved.token);
   })();
 
   try {
@@ -192,18 +168,13 @@ export async function ensurePushRegistration(): Promise<PushRegistrationResult> 
 }
 
 /**
- * Best-effort unregister. Uses last in-process token, or tries current device token.
+ * Best-effort unregister. Uses last in-process token, or resolves current FCM token.
  */
 export async function ensurePushUnregister(): Promise<PushRegistrationResult> {
   let token = lastToken;
   if (!token) {
-    const Notifications = await loadNotifications();
-    if (Notifications) {
-      const fetched = await fetchNativeDeviceToken(Notifications);
-      if ('token' in fetched && isRegisterableFcmToken(fetched.token)) {
-        token = fetched.token;
-      }
-    }
+    const resolved = await resolveFcmRegistrationToken();
+    if (resolved.ok) token = resolved.token;
   }
   if (!token) {
     return { status: 'skipped', reason: 'no_token' };
@@ -224,12 +195,21 @@ export async function ensurePushUnregister(): Promise<PushRegistrationResult> {
 }
 
 /**
- * Re-register when the OS rotates the device push token.
+ * Re-register when FCM / device push tokens rotate.
  */
 export function attachTokenRefreshListener(): void {
   if (tokenListenerAttached || Platform.OS === 'web') return;
   tokenListenerAttached = true;
   void (async () => {
+    const onToken = (raw: string) => {
+      if (!isRegisterableFcmToken(raw)) return;
+      if (!apiConfig.useNativeAuthMock && apiConfig.allowLiveNetwork) {
+        void postToken(raw);
+      }
+    };
+
+    await subscribeFcmTokenRefresh(onToken);
+
     const Notifications = await loadNotifications();
     if (!Notifications) return;
     Notifications.addPushTokenListener((device) => {
@@ -239,10 +219,7 @@ export function attachTokenRefreshListener(): void {
           : device.data != null
             ? String(device.data).trim()
             : '';
-      if (!isRegisterableFcmToken(raw)) return;
-      if (!apiConfig.useNativeAuthMock && apiConfig.allowLiveNetwork) {
-        void postToken(raw);
-      }
+      onToken(raw);
     });
   })();
 }

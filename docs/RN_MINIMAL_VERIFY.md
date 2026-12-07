@@ -37,22 +37,24 @@ npm run perf:probe
 
 ---
 
-## B. 実機（最短・既存 Dev Build がある場合）
+## B. 実機（最短・1コマンド）
 
-**前提:** iPhone に「わせわせ Dev」(`com.wasewase.app.rn`) が既に入っている。  
-**禁止:** 本番 Render / 本番 DB / `com.wasewase.app` / 新規 EAS Build 送信（この手順では不要）。
+**推奨ドキュメント:** [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md)
 
-Mac（iPhone と同じ Wi‑Fi）:
+**前提:** iPhone に「わせわせ Dev」(`com.wasewase.app.rn`) が既に入っている（FCM 検証なら Google Services 入りの再ビルド）。  
+**禁止:** 本番 Render / 本番 DB / `com.wasewase.app` / エージェントからの EAS 送信。
+
+Mac（iPhone と同じ Wi‑Fi）ルートから **1 コマンド**:
 
 ```bash
-cd /path/to/wasewase
-npm run prepare:iphone-db          # 初回または DB 作り直し時
-npm run dev:iphone:client          # Django LAN + Metro Dev Client
+npm run verify:iphone:once
 ```
 
-iPhone: Dev Client を開き → `demo@waseda.jp` / `demo-pass-123`。
+（DB 準備 + Django LAN + Metro Dev Client。止めるのは Ctrl+C のみ。）
 
-詳細・トラブル表: [`IPHONE_ONECLICK.md`](./IPHONE_ONECLICK.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
+iPhone: 「わせわせ Dev」を開き → `demo@waseda.jp` / `demo-pass-123`。
+
+詳細・トラブル表: [`IPHONE_ONECLICK.md`](./IPHONE_ONECLICK.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md) · [`RN_PUSH.md`](./RN_PUSH.md)
 
 ### Mac でつまずきやすい点（再発防止）
 
@@ -72,12 +74,17 @@ iPhone: Dev Client を開き → `demo@waseda.jp` / `demo-pass-123`。
 
 ---
 
-## D. Push を試すとき（人間・新 Dev Build 必須）
+## D. 実機はこれだけ（Push 含む）
 
-`expo-notifications` 追加後は **既存 Dev Client では動かない**。手順: [`RN_PUSH.md`](./RN_PUSH.md)。  
-EAS Build 送信はこのドキュメントの範囲外。APNs 実配送は未検証扱い。
+[`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) → 初回だけ Firebase 配置 + Dev Build、以降は:
+
+```bash
+npm run verify:iphone:once
+```
+
+EAS Build 送信・実配送成功は人間作業。未検証を成功扱いしない。
 
 ## E. チェックリスト（実機で埋める欄）
 
-人間記入: [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md)  
+人間記入: [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) / [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md)  
 リリース残: [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md)
