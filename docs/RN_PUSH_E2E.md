@@ -28,14 +28,17 @@
 
 ## 安全な配送プローブ（隔離 SQLite）
 
+doctor / probe は **同じ隔離 DB** を見る（`DATABASE_PATH` または許可された sqlite `DATABASE_URL`）。
+
 ```bash
 # 1) 資格情報の有無だけ確認（秘密は出さない）
 python3 scripts/doctor_push_dev.py
 
 # 2) 隔離 DB + トークン登録済みのあと dry-run
-unset DATABASE_URL
 export DJANGO_DEBUG=1
+# どちらか一方（同一ファイルを指すこと）:
 export DATABASE_PATH=.data/iphone-dev.sqlite3
+# または: export DATABASE_URL=sqlite:///$PWD/.data/iphone-dev.sqlite3
 export PUSH_NOTIFICATIONS_ENABLED=1
 export FIREBASE_CREDENTIALS_PATH=/absolute/path/to/sa.json   # git 外
 python manage.py send_dev_push_probe --email demo@waseda.jp
@@ -44,7 +47,8 @@ python manage.py send_dev_push_probe --email demo@waseda.jp
 python manage.py send_dev_push_probe --email demo@waseda.jp --send
 ```
 
-拒否条件: `DEBUG=False` / `DATABASE_URL` / Render hostname / allowlist 外メール。  
+拒否条件: `DEBUG=False` / PostgreSQL・本番っぽい DB / `.data/iphone-dev*.sqlite3` 以外の sqlite / Render hostname / allowlist 外メール。  
+許可: `DATABASE_PATH=…/.data/iphone-dev.sqlite3` または `DATABASE_URL=sqlite:///…/.data/iphone-dev.sqlite3`。  
 ログは token 先頭 8 文字のみ。
 
 ## Mac 最短（実配送準備 + トンネル）
@@ -63,8 +67,9 @@ WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:push:delivery
 
 ```bash
 cd <repo>
-unset DATABASE_URL
-export DJANGO_DEBUG=1 DATABASE_PATH=.data/iphone-dev.sqlite3
+export DJANGO_DEBUG=1
+export DATABASE_PATH=$PWD/.data/iphone-dev.sqlite3
+# あるいは同一ファイルを DATABASE_URL=sqlite:///$PWD/.data/iphone-dev.sqlite3 で指定
 export PUSH_NOTIFICATIONS_ENABLED=1
 export FIREBASE_CREDENTIALS_PATH=$HOME/.secrets/wasewase-firebase-admin.json
 npm run doctor:push

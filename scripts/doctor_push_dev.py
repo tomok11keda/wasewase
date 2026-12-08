@@ -2,6 +2,7 @@
 """Safe push-dev doctor — never prints secrets or full FCM tokens.
 
 Checks isolated sqlite + Firebase Admin readiness for send_dev_push_probe.
+Accepts DATABASE_PATH or DATABASE_URL=sqlite:///…/.data/iphone-dev*.sqlite3.
 """
 
 from __future__ import annotations
@@ -17,8 +18,8 @@ def main() -> int:
     os.chdir(ROOT)
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "wasewase.settings")
 
-    # Prefer disposable iphone-dev DB if present and DATABASE_URL unset.
-    if not os.environ.get("DATABASE_URL"):
+    # Prefer disposable iphone-dev DB if neither DATABASE_URL nor DATABASE_PATH set.
+    if not (os.environ.get("DATABASE_URL") or "").strip():
         default_db = ROOT / ".data" / "iphone-dev.sqlite3"
         if default_db.is_file() and not os.environ.get("DATABASE_PATH"):
             os.environ["DATABASE_PATH"] = str(default_db)
@@ -29,16 +30,28 @@ def main() -> int:
     from django.conf import settings
     from django.contrib.auth import get_user_model
 
+    from app.dev_push_safety import DevPushSafetyError, assert_isolated_dev_push_context
     from app.models import DevicePushToken
     from app.push_services import get_firebase_app, sendable_fcm_tokens_for_user
 
     print("=== WaseWase push-dev doctor (no secrets) ===")
     print(f"DEBUG={settings.DEBUG}")
     print(f"DATABASE_URL_SET={bool((os.environ.get('DATABASE_URL') or '').strip())}")
-    print(f"RENDER_EXTERNAL_HOSTNAME_SET={bool((os.environ.get('RENDER_EXTERNAL_HOSTNAME') or '').strip())}")
+    print(
+        f"RENDER_EXTERNAL_HOSTNAME_SET="
+        f"{bool((os.environ.get('RENDER_EXTERNAL_HOSTNAME') or '').strip())}"
+    )
     db_name = str(settings.DATABASES.get("default", {}).get("NAME") or "")
     print(f"DATABASE_ENGINE={settings.DATABASES.get('default', {}).get('ENGINE')}")
     print(f"DATABASE_NAME_BASENAME={Path(db_name).name if db_name else '-'}")
+
+    try:
+        info = assert_isolated_dev_push_context()
+        print(f"ISOLATED_SQLITE_OK=True basename={info.basename}")
+        isolated_ok = True
+    except DevPushSafetyError as exc:
+        print(f"ISOLATED_SQLITE_OK=False reason={exc}")
+        isolated_ok = False
 
     path = (getattr(settings, "FIREBASE_CREDENTIALS_PATH", "") or "").strip()
     json_set = bool((getattr(settings, "FIREBASE_CREDENTIALS_JSON", "") or "").strip())
@@ -46,9 +59,16 @@ def main() -> int:
     print(f"FIREBASE_CREDENTIALS_PATH_SET={bool(path)}")
     print(f"FIREBASE_CREDENTIALS_PATH_EXISTS={path_exists}")
     print(f"FIREBASE_CREDENTIALS_JSON_SET={json_set}")
-    print(f"PUSH_NOTIFICATIONS_ENABLED={bool(getattr(settings, 'PUSH_NOTIFICATIONS_ENABLED', False))}")
+    print(
+        f"PUSH_NOTIFICATIONS_ENABLED="
+        f"{bool(getattr(settings, 'PUSH_NOTIFICATIONS_ENABLED', False))}"
+    )
 
-    app = get_firebase_app() if getattr(settings, "PUSH_NOTIFICATIONS_ENABLED", False) else None
+    app = (
+        get_firebase_app()
+        if getattr(settings, "PUSH_NOTIFICATIONS_ENABLED", False)
+        else None
+    )
     print(f"FIREBASE_APP_READY={bool(app)}")
 
     email = (os.environ.get("WASE_DEV_SEED_EMAIL") or "demo@waseda.jp").strip().lower()
@@ -68,6 +88,11 @@ def main() -> int:
     print(f"IOS_GOOGLESERVICE_PLIST_PRESENT={ios_plist.is_file()}")
 
     missing = []
+    if not isolated_ok:
+        missing.append(
+            "isolated sqlite under .data/iphone-dev*.sqlite3 "
+            "(DATABASE_PATH or sqlite DATABASE_URL)"
+        )
     if not settings.DEBUG:
         missing.append("DJANGO_DEBUG=1 required for probes")
     if not (path_exists or json_set):
@@ -90,13 +115,15 @@ def main() -> int:
             print(f"  - {m}")
         print("HOW_TO:")
         print("  1. Place Firebase Admin service account JSON outside git")
-        print("     (Firebase Console → Project settings → Service accounts)")
         print("  2. export FIREBASE_CREDENTIALS_PATH=/absolute/path/sa.json")
         print("  3. export PUSH_NOTIFICATIONS_ENABLED=1")
-        print("  4. Use isolated sqlite: unset DATABASE_URL; run prepare_iphone_dev_db")
-        print("  5. Register token from iPhone Dev Build, then:")
-        print("     python manage.py send_dev_push_probe --email demo@waseda.jp")
-        print("     python manage.py send_dev_push_probe --email demo@waseda.jp --send")
+        print("  4. Point at isolated sqlite (same DB doctor + probe share):")
+        print("       export DATABASE_PATH=$PWD/.data/iphone-dev.sqlite3")
+        print("     or:")
+        print(
+            "       export DATABASE_URL=sqlite:///$PWD/.data/iphone-dev.sqlite3"
+        )
+        print("  5. Register token from iPhone, then probe:push / probe:push:send")
         return 1
 
     print("DOCTOR_CREDS_OK (device delivery still requires iPhone registration)")

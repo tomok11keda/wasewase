@@ -1,7 +1,11 @@
 """Isolated-dev FCM probe — never production campaigns / DBs.
 
 Dry-run by default. Requires DJANGO_DEBUG + PUSH_NOTIFICATIONS_ENABLED
-credentials and an allowlisted seed email. Refuses DATABASE_URL / Render hosts.
+credentials and an allowlisted seed email.
+
+Allows only sqlite under ``.data/iphone-dev*.sqlite3`` (via DATABASE_PATH or
+``DATABASE_URL=sqlite:///…/.data/iphone-dev.sqlite3``). Refuses Postgres /
+Render / unknown sqlite.
 """
 
 from __future__ import annotations
@@ -11,6 +15,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
+from app.dev_push_safety import DevPushSafetyError, assert_isolated_dev_push_context
 from app.models import DevicePushToken
 from app.push_services import (
     PushDeliveryOutcome,
@@ -25,24 +30,6 @@ DEFAULT_ALLOWLIST = (
     "demo@waseda.jp",
     "rn-buddy1@waseda.jp",
 )
-
-
-def _refuse_production_context() -> None:
-    if not settings.DEBUG:
-        raise CommandError("REFUSING: DJANGO_DEBUG must be on for send_dev_push_probe")
-    db_url = (os.environ.get("DATABASE_URL") or "").strip()
-    if db_url and os.environ.get("WASE_ALLOW_DATABASE_URL") != "1":
-        raise CommandError(
-            "REFUSING: DATABASE_URL is set (possible production). "
-            "Unset it or use disposable sqlite for probes."
-        )
-    db_name = str(settings.DATABASES.get("default", {}).get("NAME") or "")
-    blocked = ("onrender", "wasewase.com", "/var/data")
-    if any(b in db_name.lower() for b in blocked):
-        raise CommandError(f"REFUSING suspicious DATABASE NAME={db_name!r}")
-    host = (os.environ.get("RENDER_EXTERNAL_HOSTNAME") or "").strip()
-    if host:
-        raise CommandError("REFUSING: RENDER_EXTERNAL_HOSTNAME is set")
 
 
 def _token_prefix(token: str) -> str:
@@ -92,7 +79,10 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        _refuse_production_context()
+        try:
+            db_info = assert_isolated_dev_push_context()
+        except DevPushSafetyError as exc:
+            raise CommandError(str(exc)) from exc
 
         email = (options["email"] or "").strip().lower()
         allow = {e.lower() for e in DEFAULT_ALLOWLIST}
@@ -122,6 +112,8 @@ class Command(BaseCommand):
 
         self.stdout.write(f"PROBE_USER={email} user_id={user.pk}")
         self.stdout.write(f"DEBUG={settings.DEBUG}")
+        self.stdout.write(f"ISOLATED_SQLITE={db_info.basename}")
+        self.stdout.write(f"DATABASE_URL_SET={db_info.database_url_set}")
         self.stdout.write(f"PUSH_NOTIFICATIONS_ENABLED={push_flag}")
         self.stdout.write(f"FIREBASE_CREDS_PRESENT={creds_ok}")
         self.stdout.write(f"FIREBASE_APP_READY={bool(app)}")
