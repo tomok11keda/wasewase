@@ -249,13 +249,19 @@ PY
 wait_public_api_or_die() {
   local base="$1"
   local label="$2"
-  echo "Waiting for public API origin via ${label}: ${base}"
-  if ! python3 "$HEALTH_HELPER" --base "$base" --timeout-sec 45; then
-    echo "FAIL: ${label} did not reach Django (HTTP 502/edge/timeout is not success)."
+  echo "Waiting for public API origin + seed login via ${label}: ${base}"
+  # Require seed login through the public URL (tokens never printed).
+  # Dummy 401 alone is not READY — avoids masking DisallowedHost/HTML 400.
+  if ! WASE_DEV_SEED_EMAIL="$WASE_DEV_SEED_EMAIL" \
+    WASE_DEV_SEED_PASSWORD="$WASE_DEV_SEED_PASSWORD" \
+    python3 "$HEALTH_HELPER" --base "$base" --timeout-sec 45 \
+      --seed-email "$WASE_DEV_SEED_EMAIL" \
+      --seed-password "$WASE_DEV_SEED_PASSWORD"; then
+    echo "FAIL: ${label} did not reach Django with seed login (502/edge/auth fail ≠ success)."
     echo "RECOVERY: npm run stop:iphone:dev && unset WASE_API_PUBLIC_BASE && WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:iphone:once"
     exit 1
   fi
-  echo "PUBLIC_API_HEALTHY ${base}"
+  echo "PUBLIC_API_HEALTHY ${base} (seed login OK; tokens not printed)"
 }
 
 # Write Expo env early only for LAN / pre-set public base.
@@ -529,7 +535,7 @@ if [[ "$START_API_TUNNEL" == "1" || -n "$API_BASE_OVERRIDE" || "$REACHABLE_HINT"
       echo "API_LISTENING ${API_BASE} (http $CODE)"
       IPHONE_READY=1
       ;;
-    502|503|520|521|522|523|524|000)
+    502|503|504|520|521|522|523|524|000)
       echo "API_EDGE_OR_DOWN ${API_BASE} (http $CODE) — refusing Expo (not a success)"
       echo "RECOVERY: npm run stop:iphone:dev && unset WASE_API_PUBLIC_BASE && WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:iphone:once"
       exit 1
@@ -547,6 +553,9 @@ else
 fi
 echo "IPHONE_READY=${IPHONE_READY}"
 assert_env_local_matches_api_base "$API_BASE"
+# Expo process env must match the healthy public/LAN base (not a stale shell export).
+export EXPO_PUBLIC_API_BASE_URL="$API_BASE"
+echo "EXPO_ENV_OK EXPO_PUBLIC_API_BASE_URL=$EXPO_PUBLIC_API_BASE_URL"
 
 cd mobile
 if [[ ! -d node_modules ]]; then
