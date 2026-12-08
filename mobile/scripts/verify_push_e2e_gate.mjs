@@ -64,11 +64,16 @@ test('Django push API + Cap-compatible contract retained', () => {
 
 test('dev push probe refuses production context', () => {
   const cmd = read('app/management/commands/send_dev_push_probe.py');
-  assert.match(cmd, /REFUSING.*DJANGO_DEBUG|DJANGO_DEBUG must be on/);
-  assert.match(cmd, /DATABASE_URL/);
-  assert.match(cmd, /RENDER_EXTERNAL_HOSTNAME/);
+  const safety = read('app/dev_push_safety.py');
+  assert.match(cmd, /assert_isolated_dev_push_context/);
+  assert.match(safety, /DJANGO_DEBUG must be on/);
+  assert.match(safety, /DATABASE_URL/);
+  assert.match(safety, /RENDER_EXTERNAL_HOSTNAME/);
+  assert.match(safety, /iphone-dev/);
+  assert.match(safety, /postgresql|postgres/);
   assert.match(cmd, /DEFAULT_ALLOWLIST|demo@waseda\.jp/);
   assert.match(cmd, /DRY_RUN/);
+  assert.match(cmd, /ISOLATED_SQLITE/);
   assert.match(cmd, /_token_prefix/);
   assert.doesNotMatch(cmd, /print\(.*token\)/);
 });
@@ -109,7 +114,9 @@ test('verify:iphone:once documents push E2E without claiming delivery', () => {
 
 test('delivery once script refuses prod and never dumps secrets', () => {
   const sh = read('mobile/scripts/verify_push_delivery_once.sh');
-  assert.match(sh, /REFUSING.*DATABASE_URL|REFUSING: DATABASE_URL/);
+  assert.match(sh, /REFUSING: DATABASE_URL/);
+  assert.match(sh, /postgres:\/\/\*|postgresql:\/\//);
+  assert.match(sh, /iphone-dev/);
   assert.match(sh, /wasewase\.onrender\.com/);
   assert.match(sh, /send_dev_push_probe|probe:push/);
   assert.match(sh, /contents not printed|no secrets/i);

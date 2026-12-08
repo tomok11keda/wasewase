@@ -19,10 +19,52 @@ echo "Docs: docs/RN_PUSH_E2E.md"
 echo "Refuse: production DB/API/campaigns, secret commits, EAS submit"
 echo ""
 
-# --- Safety ---
-if [[ -n "${DATABASE_URL:-}" && "${WASE_ALLOW_DATABASE_URL:-}" != "1" ]]; then
-  echo "REFUSING: DATABASE_URL is set (possible production)."
+# --- Safety: refuse Postgres/unknown URLs; allow sqlite only after path check ---
+# Full DEBUG/engine/path allowlist lives in app/dev_push_safety.py (doctor + probe).
+_refuse_database_url() {
+  local reason="$1"
+  echo "REFUSING: DATABASE_URL ${reason}"
+  echo "  Allowed: unset + DATABASE_PATH=.data/iphone-dev.sqlite3"
+  echo "  or: DATABASE_URL=sqlite:///\$PWD/.data/iphone-dev.sqlite3"
   exit 2
+}
+
+if [[ -n "${DATABASE_URL:-}" ]]; then
+  _db_url_lc="$(printf '%s' "$DATABASE_URL" | tr '[:upper:]' '[:lower:]')"
+  case "$_db_url_lc" in
+    postgres://*|postgresql://*|postgis://*|mysql://*|mysql2://*)
+      _refuse_database_url "scheme is not isolated sqlite (possible production)"
+      ;;
+    sqlite://*|sqlite3://*)
+      # Same basename/parent rules as app/dev_push_safety.py (no Django import here).
+      _db_check="$(
+        DATABASE_URL="$DATABASE_URL" /usr/bin/env python3 - <<'PY'
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+import os, re, sys
+raw = os.environ.get("DATABASE_URL", "").strip()
+p = urlparse(raw)
+path = unquote(p.path or "")
+if path in ("", ":memory:", "/:memory:"):
+    print("in-memory sqlite is not allowed"); sys.exit(1)
+if path.startswith("//"):
+    path = path[1:]
+resolved = Path(path).expanduser().resolve(strict=False)
+if resolved.parent.name != ".data":
+    print(f"sqlite must live under .data/ (got parent={resolved.parent.name!r})")
+    sys.exit(1)
+if not re.match(r"^iphone-dev(?:[-_.].+)?\.sqlite3$", resolved.name):
+    print(f"sqlite basename must be iphone-dev*.sqlite3 (got {resolved.name!r})")
+    sys.exit(1)
+print(resolved.name)
+PY
+      )" || _refuse_database_url "$_db_check"
+      echo "OK: DATABASE_URL points at isolated sqlite (${_db_check})"
+      ;;
+    *)
+      _refuse_database_url "is set with unsupported scheme (possible production)"
+      ;;
+  esac
 fi
 case "${WASE_API_PUBLIC_BASE:-}" in
   *wasewase.onrender.com*|*wasewase.com*)
@@ -45,8 +87,14 @@ fi
 echo ""
 echo "--- doctor:push (no secrets) ---"
 set +e
-DJANGO_DEBUG=1 DATABASE_PATH="${DATABASE_PATH:-$ROOT/.data/iphone-dev.sqlite3}" \
-  /usr/bin/env python3 "$ROOT/scripts/doctor_push_dev.py"
+# Prefer existing DATABASE_URL (validated above). Else default DATABASE_PATH.
+if [[ -n "${DATABASE_URL:-}" ]]; then
+  DJANGO_DEBUG=1 \
+    /usr/bin/env python3 "$ROOT/scripts/doctor_push_dev.py"
+else
+  DJANGO_DEBUG=1 DATABASE_PATH="${DATABASE_PATH:-$ROOT/.data/iphone-dev.sqlite3}" \
+    /usr/bin/env python3 "$ROOT/scripts/doctor_push_dev.py"
+fi
 DOC_RC=$?
 set -e
 echo "doctor_exit=$DOC_RC"
@@ -77,12 +125,15 @@ fi
 
 echo "After iPhone registers, in another terminal (same DB/env):"
 echo "  cd $ROOT"
-echo "  unset DATABASE_URL"
-echo "  export DJANGO_DEBUG=1 DATABASE_PATH=.data/iphone-dev.sqlite3"
+echo "  export DJANGO_DEBUG=1"
+echo "  # same DB as doctor — pick ONE:"
+echo "  export DATABASE_PATH=.data/iphone-dev.sqlite3   # and leave DATABASE_URL unset"
+echo "  # or: export DATABASE_URL=sqlite:///\$PWD/.data/iphone-dev.sqlite3"
 echo "  export PUSH_NOTIFICATIONS_ENABLED=1"
 echo "  export FIREBASE_CREDENTIALS_PATH=…   # same as above"
-echo "  python3 manage.py send_dev_push_probe --email demo@waseda.jp"
-echo "  python3 manage.py send_dev_push_probe --email demo@waseda.jp --send"
+echo "  npm run doctor:push"
+echo "  npm run probe:push          # dry-run"
+echo "  npm run probe:push:send     # 1 FCM only — human confirms receive"
 echo ""
 echo "iPhone checklist (human — not claimed by this script):"
 echo "  [ ] Open わせわせ Dev (NOT Expo Go)"

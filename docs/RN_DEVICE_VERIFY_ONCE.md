@@ -76,7 +76,7 @@ Push E2E: [`RN_PUSH_E2E.md`](./RN_PUSH_E2E.md)
 ## 0. 前提メモ
 
 - Bundle / package は **`com.wasewase.app.rn`**
-- 使い捨て SQLite: `.data/iphone-dev.sqlite3`（`DATABASE_URL` があると拒否）
+- 使い捨て SQLite: `.data/iphone-dev.sqlite3`（Postgres / 未知 sqlite は拒否。許可された `sqlite:///…/.data/iphone-dev*.sqlite3` は doctor/probe で可）
 - JWT ON / Browse gate OFF
 - Capacitor 本番は変更しない
 
