@@ -72,4 +72,6 @@ export const SecureKeys = {
   accessToken: 'wase.auth.accessToken',
   refreshToken: 'wase.auth.refreshToken',
   csrfBootstrap: 'wase.auth.csrf',
+  /** Last FCM registration token for logout DELETE (not a secret credential). */
+  pushFcmToken: 'wase.push.fcmToken',
 } as const;

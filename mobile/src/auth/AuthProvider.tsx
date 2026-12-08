@@ -139,18 +139,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async (opts?: { revokeAll?: boolean }) => {
     const tokens = await loadTokens();
-    try {
-      if (tokens) {
-        await authApi.logoutSession({
-          refreshToken: tokens.refreshToken,
-          revokeAll: opts?.revokeAll,
-        });
-      }
-    } catch {
-      // Best-effort server revoke; always clear local.
-    }
-    // Await DELETE /api/push-token/ while Bearer JWT is still available.
-    // Bound wait so hung FCM/native or network never blocks local logout.
+    // Capacitor parity: DELETE /api/push-token/ *before* refresh revoke /
+    // clearTokens, while Bearer access (+ refresh for one 401 retry) is valid.
+    // Bound wait so hung FCM/native or tunnel never blocks local logout.
     const unregisterAbort = new AbortController();
     const unregisterTimer = setTimeout(() => unregisterAbort.abort(), 4000);
     try {
@@ -165,9 +156,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }),
       ]);
     } catch {
-      // Best-effort unregister (fail/timeout); always clear local session.
+      // Best-effort unregister (fail/timeout); always continue logout.
     } finally {
       clearTimeout(unregisterTimer);
+    }
+    try {
+      if (tokens) {
+        await authApi.logoutSession({
+          refreshToken: tokens.refreshToken,
+          revokeAll: opts?.revokeAll,
+        });
+      }
+    } catch {
+      // Best-effort server revoke; always clear local.
     }
     await clearTokens();
     setMemoryAccessToken(null);

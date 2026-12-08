@@ -38,9 +38,9 @@ iOS/Android とも最終配送は FCM（iOS は FCM が APNs にブリッジ）�
 1. ログイン後に `expo-notifications` で権限リクエスト
 2. RNFirebase で FCM トークン取得（Google Services がある Dev Build）
 3. 失敗時のみ expo device token にフォールバック（iOS APNs は skip）
-4. FCM 形のみ POST。重複はクライアント `lastToken` + サーバ upsert
+4. FCM 形のみ POST。重複はクライアント `lastToken` + SecureStore 永続 + サーバ upsert
 5. `onTokenRefresh` / push token listener で再登録
-6. ログアウトで DELETE
+6. ログアウトでは **先に** `DELETE /api/push-token/`（JWT 有効なうち）、その後 `logoutSession` → `clearTokens`（失敗してもログアウト継続）
 7. タップ / cold-start → Router
 
 ## Development Build

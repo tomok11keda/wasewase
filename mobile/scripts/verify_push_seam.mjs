@@ -67,6 +67,16 @@ test('AuthProvider + bootstrap wire login/logout/tap', () => {
   const auth = read('src/auth/AuthProvider.tsx');
   assert.match(auth, /ensurePushRegistration/);
   assert.match(auth, /ensurePushUnregister\(\{\s*signal:/);
+  const logoutIdx = auth.indexOf('const logout');
+  const unregisterIdx = auth.indexOf('ensurePushUnregister', logoutIdx);
+  const logoutSessionIdx = auth.indexOf('logoutSession', logoutIdx);
+  assert.ok(unregisterIdx > logoutIdx);
+  assert.ok(
+    logoutSessionIdx > unregisterIdx,
+    'push unregister before logoutSession'
+  );
+  const reg = read('src/push/pushRegistration.ts');
+  assert.match(reg, /pushFcmToken|SecureKeys\.pushFcmToken/);
   const boot = read('src/push/PushNotificationBootstrap.tsx');
   assert.match(boot, /addNotificationResponseReceivedListener/);
   assert.match(boot, /hrefFromNotificationData/);
