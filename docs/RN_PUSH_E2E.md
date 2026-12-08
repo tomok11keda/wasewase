@@ -59,8 +59,11 @@ export FIREBASE_CREDENTIALS_PATH=$HOME/.secrets/wasewase-firebase-admin.json
 export PUSH_NOTIFICATIONS_ENABLED=1
 
 cd mobile
-# 1) doctor → 隔離 Django +（任意）API/Metro tunnel → Dev Client
+# 1) doctor → 隔離 Django + API/Metro tunnel → Dev Client
+#    （公開 URL が Django に届くまで Expo は起動しない。502 は失敗）
 WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:push:delivery
+# 502 / 古い Tunnel URL のときだけ:
+# npm run stop:iphone:dev && unset WASE_API_PUBLIC_BASE && WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:push:delivery
 ```
 
 別ターミナル（同じ資格情報・同じ `.data/iphone-dev.sqlite3`）:

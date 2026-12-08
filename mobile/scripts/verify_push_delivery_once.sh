@@ -153,6 +153,7 @@ fi
 # Prefer API tunnel for campus Wi-Fi when not explicitly overridden.
 if [[ -z "${WASE_API_PUBLIC_BASE:-}" && "${WASE_START_API_TUNNEL:-}" == "" ]]; then
   echo "TIP: campus Wi-Fi → WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:push:delivery"
+  echo "     (script refuses Expo until the tunnel returns origin HTTP, not 502)"
 fi
 
 exec bash "$ROOT/mobile/scripts/verify_iphone_once.sh"

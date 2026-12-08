@@ -108,9 +108,14 @@ test('iphone API script auto-tunnels + cleanup + prod refuse', () => {
   assert.match(sh, /trap cleanup_on_exit/);
   assert.match(sh, /stop_pidfile cloudflared/);
   assert.match(sh, /FIREBASE_CREDENTIALS_PATH/);
+  assert.match(sh, /wait_public_api_or_die|wait_public_api_health/);
+  assert.match(sh, /API_EDGE_OR_DOWN|refusing Expo/);
+  assert.match(sh, /502\|503\|504/);
+  assert.match(sh, /seed login/);
   const stop = read('mobile/scripts/stop_iphone_dev.sh');
   assert.match(stop, /cloudflared/);
   assert.match(stop, /django/);
+  assert.match(stop, /iphone-api-base\.url/);
 });
 
 test('verify:iphone:once documents push E2E without claiming delivery', () => {

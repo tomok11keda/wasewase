@@ -31,6 +31,8 @@ test('dev_iphone_api refuses production API override and runs smoke', () => {
   assert.match(sh, /WASE_START_API_TUNNEL/);
   assert.match(sh, /WASE_DEV_TUNNEL_HOSTS/);
   assert.match(sh, /trap cleanup_on_exit/);
+  assert.match(sh, /wait_public_api_or_die/);
+  assert.match(sh, /assert_env_local_matches_api_base/);
 });
 
 test('verify once documents auto API tunnel + push E2E checklist', () => {

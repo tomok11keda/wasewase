@@ -4,7 +4,7 @@
 
 Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** の人間作業。
 
-基準 tip: `main` @ `dcb6eb1`（#65 real-API / iPhone once land 後）+ 本 PR の UX 修正
+基準 tip: `main` @ `fb925de`（Push logout unregister #71 後）+ tunnel 502 harden
 
 ---
 
@@ -47,11 +47,14 @@ Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** �
 ### キャンパス Wi‑Fi 向け（任意）
 
 **推奨（1 コマンド）:** Django 用 Cloudflare Quick Tunnel をスクリプトが起動し、
-`mobile/.env.local` と DEBUG 限定 `ALLOWED_HOSTS`（`.trycloudflare.com` 等。本番 `*` 禁止）へ同期する。
+`mobile/.env.local` と DEBUG 限定 `ALLOWED_HOSTS`（`.trycloudflare.com` 等。本番 `*` 禁止）へ同期する。  
+**公開 URL が Django 本体に届く（502 ではない）まで Expo は起動しない。** 失敗時は誤成功せず、復旧コマンドを 1 行だけ出す。
 
 ```bash
 WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:iphone:once
 # 停止: Ctrl-C または npm run stop:iphone:dev
+# 502/古い Tunnel URL のとき:
+# npm run stop:iphone:dev && unset WASE_API_PUBLIC_BASE && WASE_START_API_TUNNEL=1 WASE_EXPO_TUNNEL=1 npm run verify:iphone:once
 ```
 
 手動（従来）:
