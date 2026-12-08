@@ -17,6 +17,12 @@ import { apiConfig } from '@/src/api/config';
 import { ApiClientError } from '@/src/api/client';
 import { registerPushToken, unregisterPushToken } from '@/src/api/pushToken';
 import {
+  SecureKeys,
+  secureDelete,
+  secureGet,
+  secureSet,
+} from '@/src/api/secureStorage';
+import {
   resolveFcmRegistrationToken,
   subscribeFcmTokenRefresh,
 } from '@/src/push/fcmToken';
@@ -35,6 +41,32 @@ let tokenListenerAttached = false;
 
 export function getLastRegisteredPushToken(): string | null {
   return lastToken;
+}
+
+async function persistRegisteredToken(token: string): Promise<void> {
+  try {
+    await secureSet(SecureKeys.pushFcmToken, token);
+  } catch {
+    // Best-effort; in-memory lastToken still covers same JS session.
+  }
+}
+
+async function loadPersistedRegisteredToken(): Promise<string | null> {
+  try {
+    const raw = (await secureGet(SecureKeys.pushFcmToken))?.trim() || '';
+    if (raw && isRegisterableFcmToken(raw)) return raw;
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+async function clearPersistedRegisteredToken(): Promise<void> {
+  try {
+    await secureDelete(SecureKeys.pushFcmToken);
+  } catch {
+    /* ignore */
+  }
 }
 
 function platformForApi(): 'ios' | 'android' {
@@ -96,6 +128,7 @@ async function postToken(token: string): Promise<PushRegistrationResult> {
   try {
     await registerPushToken(token, platformForApi());
     lastToken = token;
+    await persistRegisteredToken(token);
     return { status: 'registered', token };
   } catch (err) {
     if (err instanceof ApiClientError) {
@@ -168,8 +201,10 @@ export async function ensurePushRegistration(): Promise<PushRegistrationResult> 
 }
 
 /**
- * Best-effort unregister. Uses last in-process token, or resolves current FCM token.
- * Prefer passing `signal` from logout so DELETE can abort on timeout.
+ * Best-effort unregister. Prefer in-memory / persisted token so logout does not
+ * spend the Abort budget on a slow FCM getToken() before DELETE.
+ * Prefer calling this *before* native logoutSession (refresh still usable for
+ * a one-shot 401 retry) and before clearTokens().
  */
 export async function ensurePushUnregister(options?: {
   signal?: AbortSignal;
@@ -179,15 +214,28 @@ export async function ensurePushUnregister(options?: {
   }
   let token = lastToken;
   if (!token) {
+    token = await loadPersistedRegisteredToken();
+  }
+  if (!token) {
+    if (options?.signal?.aborted) {
+      return { status: 'error', message: 'aborted' };
+    }
     const resolved = await resolveFcmRegistrationToken();
+    if (options?.signal?.aborted) {
+      return { status: 'error', message: 'aborted' };
+    }
     if (resolved.ok) token = resolved.token;
   }
   if (!token) {
     return { status: 'skipped', reason: 'no_token' };
   }
+  if (options?.signal?.aborted) {
+    return { status: 'error', message: 'aborted' };
+  }
   try {
     await unregisterPushToken(token, { signal: options?.signal });
     if (lastToken === token) lastToken = null;
+    await clearPersistedRegisteredToken();
     return { status: 'unregistered' };
   } catch (err) {
     if (err instanceof ApiClientError && err.code === 'network_error') {

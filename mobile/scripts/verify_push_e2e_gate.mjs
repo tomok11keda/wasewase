@@ -31,9 +31,18 @@ test('logout unregisters; bootstrap wires tap + auth register', () => {
   assert.match(auth, /push_unregister_timeout|AbortController/);
   const logoutIdx = auth.indexOf('const logout');
   const unregisterIdx = auth.indexOf('ensurePushUnregister', logoutIdx);
+  const logoutSessionIdx = auth.indexOf('logoutSession', logoutIdx);
   const clearIdx = auth.indexOf('await clearTokens()', logoutIdx);
   assert.ok(logoutIdx >= 0 && unregisterIdx > logoutIdx);
+  assert.ok(
+    logoutSessionIdx > unregisterIdx,
+    'DELETE push-token must run before logoutSession (refresh revoke)'
+  );
   assert.ok(clearIdx > unregisterIdx, 'unregister must run before clearTokens');
+  assert.ok(
+    clearIdx > logoutSessionIdx,
+    'clearTokens must run after logoutSession'
+  );
   const boot = read('mobile/src/push/PushNotificationBootstrap.tsx');
   assert.match(boot, /addNotificationResponseReceivedListener/);
   assert.match(boot, /ensurePushRegistration/);
@@ -47,8 +56,12 @@ test('logout unregister is bounded and best-effort', () => {
   assert.match(auth, /Best-effort unregister/);
   const reg = read('mobile/src/push/pushRegistration.ts');
   assert.match(reg, /signal\?: AbortSignal/);
+  assert.match(reg, /SecureKeys\.pushFcmToken|pushFcmToken/);
+  assert.match(reg, /loadPersistedRegisteredToken|secureGet/);
   const api = read('mobile/src/api/pushToken.ts');
   assert.match(api, /signal: options\?\.signal/);
+  const keys = read('mobile/src/api/secureStorage.ts');
+  assert.match(keys, /pushFcmToken/);
 });
 
 test('Django push API + Cap-compatible contract retained', () => {
