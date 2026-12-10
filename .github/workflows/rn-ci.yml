@@ -17,6 +17,7 @@ on:
       - "cursor/integ-*"
       - "cursor/phase*"
       - "main"
+      - "codex/rn-profiles-*"
 
 concurrency:
   group: rn-ci-${{ github.workflow }}-${{ github.ref }}
@@ -76,6 +77,7 @@ jobs:
           app.test_native_bearer_push_token
           app.test_native_dm_notifications_auth
           app.test_native_phase15
+          app.test_native_profiles
           --verbosity=1
       - name: Sponsor / OfficialClass / session regression sample
         run: >

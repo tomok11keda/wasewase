@@ -1,5 +1,5 @@
 import { apiRequest } from '@/src/api/client';
-import type { MePayload, TokenPairResponse } from './types';
+import type { MePayload, TokenPairResponse, ProfileAction, ProfileTransitionResponse } from './types';
 
 export async function loginWithPassword(
   email: string,
@@ -139,5 +139,27 @@ export async function switchLinkedProfile(input: {
       user_id: input.userId,
       refresh_token: input.refreshToken,
     },
+  });
+}
+
+
+export async function transitionProfile(
+  action: ProfileAction, refreshToken: string
+): Promise<ProfileTransitionResponse> {
+  const path = action.type === 'switch'
+    ? '/api/v1/native/auth/switch-profile/'
+    : `/api/v1/native/auth/profiles/${action.type}/`;
+  return apiRequest({
+    method: 'POST', path,
+    body: {
+      refresh_token: refreshToken,
+      ...(action.type === 'create'
+        ? { username: action.username, display_name: action.displayName }
+        : { user_id: action.userId }),
+      ...('confirmation' in action ? { confirmation: action.confirmation } : {}),
+    },
+    // Preflight fetchMe refreshes first. Never retry a mutation with stale refresh
+    // material, nor replay a destructive request after an ambiguous response.
+    _retried: true,
   });
 }

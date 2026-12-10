@@ -9,6 +9,16 @@ export type AuthUser = {
   is_operator_verified: boolean;
 };
 
+export type LinkedProfile = {
+  id: number;
+  username: string;
+  display_name: string;
+  avatar_url: string;
+  initial: string;
+  is_current: boolean;
+  is_credential: boolean;
+};
+
 export type MePayload = {
   authenticated: boolean;
   user: AuthUser | null;
@@ -16,7 +26,9 @@ export type MePayload = {
   onboarding_step?: string | null;
   onboarding_completed?: boolean;
   pending_signup?: boolean;
-  linked_profiles?: unknown[];
+  linked_profiles?: LinkedProfile[];
+  can_add_linked_profile?: boolean;
+  linked_profile_max?: number;
   unread_notifications?: number;
   dm_unread_total?: number;
 };
@@ -45,3 +57,11 @@ export type AuthStatus =
   | 'verification_required'
   | 'offline'
   | 'error';
+
+export type ProfileAction =
+  | { type: 'switch'; userId: number }
+  | { type: 'create'; username: string; displayName: string }
+  | { type: 'delete'; userId: number; confirmation: 'DELETE_PROFILE' }
+  | { type: 'withdraw'; userId: number; confirmation: 'DELETE_ALL_PROFILES' };
+export type ProfileTransitionResponse = TokenPairResponse |
+  { ok: true; deleted: true; me: MePayload };

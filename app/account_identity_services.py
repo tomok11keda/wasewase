@@ -190,6 +190,8 @@ def create_linked_profile(
 
     with transaction.atomic():
         identity = ensure_identity(actor)
+        # Share the same capacity lock with native create/switch/delete.
+        AccountIdentity.objects.select_for_update().get(pk=identity.pk)
         locked = User.objects.select_for_update().filter(identity=identity)
         if locked.count() >= MAX_LINKED_PROFILES:
             raise AccountIdentityError(
@@ -237,7 +239,9 @@ def _move_credentials(source: User, destination: User) -> None:
     destination.save(update_fields=["email", "password"])
 
 
-def delete_current_linked_profile(request: HttpRequest) -> User | None:
+def delete_current_linked_profile(
+    request: HttpRequest, *, login_remaining: bool = True
+) -> User | None:
     """Delete the current profile. Returns remaining user, or None if fully gone."""
     from .account_deletion_services import SuperuserDeletionDenied, delete_user_account
 
@@ -261,7 +265,7 @@ def delete_current_linked_profile(request: HttpRequest) -> User | None:
             AccountIdentity.objects.filter(pk=identity_id).delete()
     if remaining is not None:
         remaining = User.objects.filter(pk=remaining.pk, is_active=True).first()
-        if remaining is not None:
+        if remaining is not None and login_remaining:
             _login_as(request, remaining)
     return remaining
 
