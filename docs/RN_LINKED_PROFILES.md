@@ -7,6 +7,10 @@ most two personal profiles. These are not two unrelated saved logins.
 
 1. Phase A: native JWT create/switch/delete/withdraw, atomic local session record,
    exclusive auth operations, interrupted-operation recovery. No new UI yet.
+   **Status (handoff):** implemented and re-verified. Remote branch
+   `codex/rn-profiles-auth` / PR #74 holds the Codex foundation; Cursor continues
+   on `cursor/rn-profiles-phase-a-e87e`. SPA `/api/v1/me/linked-profiles/*` is
+   untouched. Device profile mutations and live Push ownership sync stay out of A.
 2. Phase B (depends on A): serialize account-scoped push registrations, cancel and
    fence stale HTTP results, discard old caches/screens and notification routes.
 3. Phase C (depends on B): add/switch/current-profile deletion/whole-identity

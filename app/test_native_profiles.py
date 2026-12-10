@@ -97,6 +97,14 @@ class NativeProfileTests(TestCase):
             self.assertEqual(self.call('delete', **fields).status_code, 400)
         self.assertTrue(User.objects.filter(pk=self.a.pk).exists())
 
+    def test_delete_accepts_string_user_id_confirmation(self):
+        """JSON clients may send user_id as a decimal string; coerce before compare."""
+        b = self.alt()
+        r = self.call('delete', user_id=str(self.a.pk), confirmation='DELETE_PROFILE')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['me']['user']['id'], b.pk)
+        self.assertFalse(User.objects.filter(pk=self.a.pk).exists())
+
     def test_last_profile_requires_explicit_withdrawal(self):
         self.assertEqual(self.call('delete', user_id=self.a.pk, confirmation='DELETE_PROFILE').json()['error'], 'withdrawal_required')
         self.assertTrue(User.objects.filter(pk=self.a.pk).exists())

@@ -17,26 +17,32 @@ from .native_jwt_services import (
 from .organization_services import LastOrganizationOwnerError, serialize_last_owner_organizations
 
 
+def _parse_user_id(raw):
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return None
+
+
 def transition_profile(request, data, *, action):
     if not native_jwt_enabled():
         return feature_disabled_payload()
     if not isinstance(data, dict):
-        return {"ok": False, "error": "invalid_request"}, 400
+        return {"ok": False, "error": "invalid_request", "message": "リクエストが不正です。"}, 400
     try:
         actor, _ = user_from_access_token(extract_bearer(request.META.get("HTTP_AUTHORIZATION")) or "")
     except jwt.PyJWTError:
-        return {"ok": False, "error": "invalid_token"}, 401
+        return {"ok": False, "error": "invalid_token", "message": "アクセストークンが無効または期限切れです。"}, 401
     # Preserve the existing forbidden-target response before session validation.
     if action == "switch":
-        try:
-            target_id = int(data.get("user_id"))
-        except (TypeError, ValueError):
-            return {"ok": False, "error": "invalid_user"}, 400
+        target_id = _parse_user_id(data.get("user_id"))
+        if target_id is None:
+            return {"ok": False, "error": "invalid_user", "message": "ユーザーが不正です。"}, 400
         target = User.objects.filter(pk=target_id, is_active=True).first()
         if target is None:
-            return {"ok": False, "error": "not_found"}, 404
+            return {"ok": False, "error": "not_found", "message": "ユーザーが見つかりません。"}, 404
         if not same_person(actor, target):
-            return {"ok": False, "error": "forbidden"}, 403
+            return {"ok": False, "error": "forbidden", "message": "切り替えできません。"}, 403
     raw = data.get("refresh_token")
     if not isinstance(raw, str) or not raw.strip():
         return {"ok": False, "error": "refresh_required", "message": "再ログインしてください。"}, 400
@@ -58,23 +64,23 @@ def transition_profile(request, data, *, action):
                 raise AccountIdentityError("invalid_refresh", status=401, message="再ログインしてください。")
             # Claim only the supplied session. Roll back this claim on any failure.
             if NativeRefreshToken.objects.filter(pk=refresh.pk, revoked_at__isnull=True).update(revoked_at=timezone.now()) != 1:
-                raise AccountIdentityError("invalid_refresh", status=401)
+                raise AccountIdentityError("invalid_refresh", status=401, message="再ログインしてください。")
             request.user = actor
             if action == "switch":
-                try:
-                    target_id = int(data.get("user_id"))
-                except (TypeError, ValueError):
-                    raise AccountIdentityError("invalid_user")
+                target_id = _parse_user_id(data.get("user_id"))
+                if target_id is None:
+                    raise AccountIdentityError("invalid_user", message="ユーザーが不正です。")
                 target = User.objects.filter(pk=target_id, is_active=True).first()
                 if target is None:
-                    raise AccountIdentityError("not_found", status=404)
+                    raise AccountIdentityError("not_found", status=404, message="ユーザーが見つかりません。")
                 if not same_person(actor, target):
-                    raise AccountIdentityError("forbidden", status=403)
+                    raise AccountIdentityError("forbidden", status=403, message="切り替えできません。")
             elif action == "create":
                 target = create_linked_profile(actor, username=str(data.get("username") or ""), display_name=str(data.get("display_name") or ""))
             elif action in ("delete", "withdraw"):
                 expected = "DELETE_PROFILE" if action == "delete" else "DELETE_ALL_PROFILES"
-                if data.get("confirmation") != expected or data.get("user_id") != actor.pk:
+                confirmed_id = _parse_user_id(data.get("user_id"))
+                if data.get("confirmation") != expected or confirmed_id != actor.pk:
                     raise AccountIdentityError("confirmation_required", message="削除対象を確認してください。")
                 if action == "delete":
                     # Final-profile deletion is a different, explicitly confirmed operation.
@@ -95,7 +101,7 @@ def transition_profile(request, data, *, action):
                 payload.update({k: payload["me"].get(k) for k in ("linked_profiles", "can_add_linked_profile", "linked_profile_max")})
             return payload, 200
     except User.DoesNotExist:
-        return {"ok": False, "error": "invalid_token"}, 401
+        return {"ok": False, "error": "invalid_token", "message": "アクセストークンが無効または期限切れです。"}, 401
     except AccountIdentityError as exc:
         return {"ok": False, "error": exc.code, "message": exc.message}, exc.status
     except SuperuserDeletionDenied:

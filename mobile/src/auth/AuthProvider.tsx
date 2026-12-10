@@ -203,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         request: () => authApi.transitionProfile(action, previous.refreshToken),
         save: saveTokens, clear: clearTokens, signedOut,
         publish: result => {
+          // Phase B owns Push re-bind and in-flight request fencing after switch.
           queryClient.clear();
           if ('access_token' in result) {
             setMemoryAccessToken(result.access_token);

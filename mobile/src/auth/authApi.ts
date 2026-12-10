@@ -128,20 +128,20 @@ export async function setPasswordAfterReset(input: {
   });
 }
 
+/** Prefer AuthProvider.changeProfile; refresh must belong to the active user. */
 export async function switchLinkedProfile(input: {
   userId: number;
-  refreshToken?: string;
+  refreshToken: string;
 }): Promise<TokenPairResponse> {
-  return apiRequest({
-    method: 'POST',
-    path: '/api/v1/native/auth/switch-profile/',
-    body: {
-      user_id: input.userId,
-      refresh_token: input.refreshToken,
-    },
-  });
+  const result = await transitionProfile(
+    { type: 'switch', userId: input.userId },
+    input.refreshToken,
+  );
+  if (!('access_token' in result)) {
+    throw new Error('プロフィール切替に失敗しました。');
+  }
+  return result;
 }
-
 
 export async function transitionProfile(
   action: ProfileAction, refreshToken: string
