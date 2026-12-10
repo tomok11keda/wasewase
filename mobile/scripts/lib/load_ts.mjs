@@ -17,4 +17,3 @@ export function load(relative, dependencies, globals = {}) {
   }, { filename: relative });
   return module.exports;
 }
-
