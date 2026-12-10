@@ -180,6 +180,9 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
     response = await fetch(url, {
       method,
       headers,
+      // Native JWT requests must not inherit a session cookie from the OS jar.
+      // Django deliberately keeps CSRF protection for session-cookie requests.
+      credentials: apiConfig.authMode === 'token' ? 'omit' : 'same-origin',
       body: options.formData
         ? options.formData
         : options.body != null

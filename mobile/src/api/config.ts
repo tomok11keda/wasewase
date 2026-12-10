@@ -83,7 +83,15 @@ export function assertLiveNetworkAllowed(host: string): void {
   const allowedDevTunnel =
     envAllowsDevTunnelApi() &&
     DEV_TUNNEL_SUFFIXES.some((suffix) => normalized.endsWith(suffix));
-  if (!allowedLocal && !allowedDevTunnel) {
+  // Opt in to one private Tailscale HTTPS host for real-device development.
+  const tailscaleHost = process.env.EXPO_PUBLIC_TAILSCALE_API_HOST?.trim().toLowerCase();
+  const allowedTailscale =
+    apiConfig.isDevChannel &&
+    !!tailscaleHost &&
+    /^[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(tailscaleHost) &&
+    normalized === tailscaleHost &&
+    apiConfig.apiBaseUrl === `https://${tailscaleHost}`;
+  if (!allowedLocal && !allowedDevTunnel && !allowedTailscale) {
     throw new Error(
       `Host ${host} is not an approved local/test target for this phase.` +
         (normalized.includes('ngrok') || normalized.includes('trycloudflare')
