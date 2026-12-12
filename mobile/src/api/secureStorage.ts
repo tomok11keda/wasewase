@@ -69,6 +69,7 @@ export async function secureDelete(key: string): Promise<void> {
 
 /** Reserved keys — do not store production secrets in mock mode. */
 export const SecureKeys = {
+  session: 'wase.auth.session.v1',
   accessToken: 'wase.auth.accessToken',
   refreshToken: 'wase.auth.refreshToken',
   csrfBootstrap: 'wase.auth.csrf',

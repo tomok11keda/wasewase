@@ -136,3 +136,27 @@ def api_v1_native_auth_switch_profile(request: HttpRequest) -> JsonResponse:
     logger.info("native_auth.switch_profile")
     payload, status = svc.native_switch_profile(request, data)
     return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_profile_create(request: HttpRequest) -> JsonResponse:
+    from .native_profile_services import transition_profile
+    payload, status = transition_profile(request, _parse_json(request), action="create")
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_profile_delete(request: HttpRequest) -> JsonResponse:
+    from .native_profile_services import transition_profile
+    payload, status = transition_profile(request, _parse_json(request), action="delete")
+    return _json(payload, status)
+
+
+@csrf_exempt
+@require_POST
+def api_v1_native_profile_withdraw(request: HttpRequest) -> JsonResponse:
+    from .native_profile_services import transition_profile
+    payload, status = transition_profile(request, _parse_json(request), action="withdraw")
+    return _json(payload, status)

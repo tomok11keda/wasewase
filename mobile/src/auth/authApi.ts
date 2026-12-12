@@ -1,5 +1,5 @@
 import { apiRequest } from '@/src/api/client';
-import type { MePayload, TokenPairResponse } from './types';
+import type { MePayload, TokenPairResponse, ProfileAction, ProfileTransitionResponse } from './types';
 
 export async function loginWithPassword(
   email: string,
@@ -128,16 +128,38 @@ export async function setPasswordAfterReset(input: {
   });
 }
 
+/** Prefer AuthProvider.changeProfile; refresh must belong to the active user. */
 export async function switchLinkedProfile(input: {
   userId: number;
-  refreshToken?: string;
+  refreshToken: string;
 }): Promise<TokenPairResponse> {
+  const result = await transitionProfile(
+    { type: 'switch', userId: input.userId },
+    input.refreshToken,
+  );
+  if (!('access_token' in result)) {
+    throw new Error('プロフィール切替に失敗しました。');
+  }
+  return result;
+}
+
+export async function transitionProfile(
+  action: ProfileAction, refreshToken: string
+): Promise<ProfileTransitionResponse> {
+  const path = action.type === 'switch'
+    ? '/api/v1/native/auth/switch-profile/'
+    : `/api/v1/native/auth/profiles/${action.type}/`;
   return apiRequest({
-    method: 'POST',
-    path: '/api/v1/native/auth/switch-profile/',
+    method: 'POST', path,
     body: {
-      user_id: input.userId,
-      refresh_token: input.refreshToken,
+      refresh_token: refreshToken,
+      ...(action.type === 'create'
+        ? { username: action.username, display_name: action.displayName }
+        : { user_id: action.userId }),
+      ...('confirmation' in action ? { confirmation: action.confirmation } : {}),
     },
+    // Preflight fetchMe refreshes first. Never retry a mutation with stale refresh
+    // material, nor replay a destructive request after an ambiguous response.
+    _retried: true,
   });
 }

@@ -5,14 +5,16 @@ import {
   useEffect,
   useMemo,
   useState,
+  useRef,
   type ReactNode,
 } from 'react';
 
 import { ApiClientError, setMemoryAccessToken } from '@/src/api/client';
 import { queryClient } from '@/src/api/queryClient';
 import * as authApi from '@/src/auth/authApi';
-import { clearTokens, loadTokens, saveTokens } from '@/src/auth/tokenStore';
-import type { AuthStatus, MePayload } from '@/src/auth/types';
+import { beginTokenTransition, clearTokens, loadTokens, saveTokens } from '@/src/auth/tokenStore';
+import { createAuthGate, commitProfileTransition } from '@/src/auth/profileTransition';
+import type { AuthStatus, MePayload, ProfileAction } from '@/src/auth/types';
 import {
   ensurePushRegistration,
   ensurePushUnregister,
@@ -27,17 +29,21 @@ type AuthContextValue = {
   logout: (opts?: { revokeAll?: boolean }) => Promise<void>;
   restore: () => Promise<void>;
   clearError: () => void;
+  profileBusy: boolean;
+  changeProfile: (action: ProfileAction) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const authGate = useRef(createAuthGate());
+  const [profileBusy, setProfileBusy] = useState(false);
   const [status, setStatus] = useState<AuthStatus>('bootstrapping');
   const [me, setMe] = useState<MePayload | null>(null);
   const [pendingToken, setPendingToken] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const restore = useCallback(async () => {
+  const restore = useCallback(() => authGate.current.run(async () => {
     setStatus('bootstrapping');
     setErrorMessage(null);
     try {
@@ -93,13 +99,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         err instanceof Error ? err.message : 'セッション復元に失敗しました'
       );
     }
-  }, []);
+  }), []);
 
   useEffect(() => {
-    void restore();
+    void restore().catch(() => {});
   }, [restore]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback((email: string, password: string) => authGate.current.run(async () => {
     setErrorMessage(null);
     setPendingToken(null);
     try {
@@ -135,9 +141,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         err instanceof Error ? err.message : 'ログインに失敗しました'
       );
     }
-  }, []);
+  }), []);
 
-  const logout = useCallback(async (opts?: { revokeAll?: boolean }) => {
+  const logout = useCallback((opts?: { revokeAll?: boolean }) => authGate.current.run(async () => {
     const tokens = await loadTokens();
     // Capacitor parity: DELETE /api/push-token/ *before* refresh revoke /
     // clearTokens, while Bearer access (+ refresh for one 401 retry) is valid.
@@ -176,7 +182,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPendingToken(null);
     setStatus('unauthenticated');
     queryClient.clear();
-  }, []);
+  }), []);
+
+  const changeProfile = useCallback((action: ProfileAction) => authGate.current.run(async () => {
+    setProfileBusy(true);
+    setErrorMessage(null);
+    const signedOut = () => {
+      setMemoryAccessToken(null);
+      setMe(null);
+      setStatus('unauthenticated');
+      queryClient.clear();
+    };
+    try {
+      // Resolve an expired access token before capturing the rotating refresh.
+      await authApi.fetchMe();
+      const previous = await loadTokens();
+      if (!previous) throw new Error('再ログインしてください。');
+      await commitProfileTransition({
+        previous, begin: beginTokenTransition,
+        request: () => authApi.transitionProfile(action, previous.refreshToken),
+        save: saveTokens, clear: clearTokens, signedOut,
+        publish: result => {
+          // Phase B owns Push re-bind and in-flight request fencing after switch.
+          queryClient.clear();
+          if ('access_token' in result) {
+            setMemoryAccessToken(result.access_token);
+            setMe(result.me);
+            setStatus('authenticated');
+          } else signedOut();
+        },
+      });
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : 'プロフィールの変更に失敗しました。');
+      throw error;
+    } finally {
+      setProfileBusy(false);
+    }
+  }), []);
 
   const clearError = useCallback(() => setErrorMessage(null), []);
 
@@ -190,6 +232,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       restore,
       clearError,
+      profileBusy,
+      changeProfile,
     }),
     [
       status,
@@ -200,6 +244,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       restore,
       clearError,
+      profileBusy,
+      changeProfile,
     ]
   );
 

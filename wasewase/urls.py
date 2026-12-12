@@ -258,6 +258,9 @@ urlpatterns = [
         native_auth_api_views.api_v1_native_auth_password_reset_set,
         name="api_v1_native_auth_password_reset_set",
     ),
+    path("api/v1/native/auth/profiles/create/", native_auth_api_views.api_v1_native_profile_create),
+    path("api/v1/native/auth/profiles/delete/", native_auth_api_views.api_v1_native_profile_delete),
+    path("api/v1/native/auth/profiles/withdraw/", native_auth_api_views.api_v1_native_profile_withdraw),
     path(
         "api/v1/native/auth/switch-profile/",
         native_auth_api_views.api_v1_native_auth_switch_profile,

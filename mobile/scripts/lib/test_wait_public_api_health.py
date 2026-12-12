@@ -45,6 +45,8 @@ def _serve(handler_cls) -> tuple[HTTPServer, str]:
 def test_json_401_origin_live_without_seed() -> None:
     class H(BaseHTTPRequestHandler):
         def do_POST(self):
+            # Consume the request before closing, avoiding TCP resets on macOS.
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             self.send_response(401)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -65,6 +67,8 @@ def test_json_401_origin_live_without_seed() -> None:
 def test_html_400_disallowed_host_not_ready() -> None:
     class H(BaseHTTPRequestHandler):
         def do_POST(self):
+            # Consume the request before closing, avoiding TCP resets on macOS.
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             self.send_response(400)
             self.send_header("Content-Type", "text/html")
             self.end_headers()
@@ -85,6 +89,8 @@ def test_html_400_disallowed_host_not_ready() -> None:
 def test_502_never_ready() -> None:
     class H(BaseHTTPRequestHandler):
         def do_POST(self):
+            # Consume the request before closing, avoiding TCP resets on macOS.
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             self.send_response(502)
             self.end_headers()
             self.wfile.write(b"Bad gateway")
@@ -156,6 +162,8 @@ def test_seed_login_required_and_tokens_not_logged() -> None:
 def test_seed_login_rejected_is_not_ready() -> None:
     class H(BaseHTTPRequestHandler):
         def do_POST(self):
+            # Consume the request before closing, avoiding TCP resets on macOS.
+            self.rfile.read(int(self.headers.get("Content-Length", "0")))
             self.send_response(401)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
