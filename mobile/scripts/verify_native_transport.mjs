@@ -40,6 +40,16 @@ function client({ authMode = 'token', responses = [{ ok: true }] } = {}) {
   const tokens = { accessToken: 'test-access', refreshToken: 'test-refresh' };
   const api = load('src/api/client.ts', {
     './config': cfg,
+    '@/src/api/requestFence': {
+      getRequestFenceGeneration: () => 0,
+      getRequestFenceSignal: () => ({
+        aborted: false,
+        addEventListener() {},
+        removeEventListener() {},
+      }),
+      isFenceCurrent: () => true,
+      bumpRequestFence: () => 1,
+    },
     '@/src/auth/localAuthMock': { handleLocalNativeAuth() { assert.fail('Mock auth invoked'); } },
     '@/src/auth/tokenStore': {
       loadTokens: async () => tokens,

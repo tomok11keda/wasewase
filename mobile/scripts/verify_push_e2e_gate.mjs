@@ -45,7 +45,7 @@ test('logout unregisters; bootstrap wires tap + auth register', () => {
   );
   const boot = read('mobile/src/push/PushNotificationBootstrap.tsx');
   assert.match(boot, /addNotificationResponseReceivedListener/);
-  assert.match(boot, /ensurePushRegistration/);
+  assert.match(boot, /syncPushOwnershipForUser/);
   assert.match(boot, /getLastNotificationResponseAsync/);
 });
 

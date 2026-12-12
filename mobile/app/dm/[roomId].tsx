@@ -43,6 +43,13 @@ export default function DmRoomScreen() {
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [localExtras, setLocalExtras] = useState<ChatMessage[]>([]);
 
+  // Profile switch: drop optimistic/local composer state for the previous user.
+  useEffect(() => {
+    setDraft('');
+    setLocalExtras([]);
+    setLoadingOlder(false);
+  }, [userId]);
+
   const keyboardOffset = useStackKeyboardOffset();
 
   const roomQuery = useQuery({

@@ -78,6 +78,7 @@ jobs:
           app.test_native_dm_notifications_auth
           app.test_native_phase15
           app.test_native_profiles
+          app.test_native_profile_push
           --verbosity=1
       - name: Sponsor / OfficialClass / session regression sample
         run: >

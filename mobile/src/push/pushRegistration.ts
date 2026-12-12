@@ -278,9 +278,18 @@ export function attachTokenRefreshListener(): void {
   })();
 }
 
-/** Test helper — reset module state between node:test cases if needed. */
-export function __resetPushRegistrationStateForTests(): void {
+/**
+ * Drop the in-memory "already registered" short-circuit so the next
+ * ensurePushRegistration POSTs again (needed when the FCM string is unchanged
+ * but the authenticated profile changed).
+ */
+export function invalidatePushRegistrationCache(): void {
   lastToken = null;
   registerInFlight = null;
+}
+
+/** Test helper — reset module state between node:test cases if needed. */
+export function __resetPushRegistrationStateForTests(): void {
+  invalidatePushRegistrationCache();
   tokenListenerAttached = false;
 }
