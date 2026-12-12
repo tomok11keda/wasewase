@@ -7,18 +7,18 @@ most two personal profiles. These are not two unrelated saved logins.
 
 1. Phase A: native JWT create/switch/delete/withdraw, atomic local session record,
    exclusive auth operations, interrupted-operation recovery. No new UI yet.
-   **Status (handoff):** implemented and re-verified. Remote branch
-   `codex/rn-profiles-auth` / PR #74 holds the Codex foundation; Cursor continues
-   on `cursor/rn-profiles-phase-a-e87e`. SPA `/api/v1/me/linked-profiles/*` is
-   untouched. Device profile mutations and live Push ownership sync stay out of A.
+   **Status:** **MERGED** to `main` via PR #75 (merge commit on tip after #75/#76/#78).
+   SPA `/api/v1/me/linked-profiles/*` remains untouched. #74 was closed without merge.
 2. Phase B (depends on A): serialize account-scoped push registrations, cancel and
    fence stale HTTP results, discard old caches/screens and notification routes.
-   **Status:** implemented on `cursor/rn-profiles-phase-b-e87e` (stacked on Phase A).
+   **Status:** **MERGED** to `main` via PR #76.
 3. Phase C (depends on B): add/switch/current-profile deletion/whole-identity
    withdrawal UI with distinct confirmations.
-   **Status:** implemented on `cursor/rn-profiles-phase-c-e87e` (stacked on B).
+   **Status:** **MERGED** to `main` via PR #78. Audit: SPA personal-profile parity
+   (create / switch / delete sibling / full withdraw) is complete; org-actor
+   switching and avatar-URL polish remain P1.
 
-Do not run profile-changing device verification until B and C are present.
+Profile-changing **device** verification is now unblocked for human soak on Dev Build.
 Existing SPA/Capacitor routes remain cookie-authenticated and unchanged.
 
 ## Native API
@@ -83,5 +83,14 @@ Firebase private key, or live push delivery is needed for these tests.
   extras when `userId` changes.
 
 ### Out of Phase B
-- Profile add/switch/delete/withdraw UI and confirmation copy → Phase C
+- Profile add/switch/delete/withdraw UI and confirmation copy → Phase C (**done** on `main`)
 - SPA `/api/v1/me/linked-profiles/*` cookie flows remain the Capacitor path
+
+## Phase C implementation notes
+
+- Settings hosts `LinkedProfileSwitcher` (personal profiles only).
+- `settings/linked-account` creates via `changeProfile({ type: 'create' })` then replaces home.
+- Delete sibling uses `DELETE_PROFILE`; sole profile or explicit full withdraw uses
+  `DELETE_ALL_PROFILES` with SPA-matching confirmation copy.
+- All mutations go through `AuthProvider.changeProfile` (fence + `queryClient.clear` +
+  `syncPushOwnershipForUser`); UI must not call native profile endpoints directly.
