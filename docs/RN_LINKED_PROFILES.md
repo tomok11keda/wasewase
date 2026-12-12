@@ -13,6 +13,7 @@ most two personal profiles. These are not two unrelated saved logins.
    untouched. Device profile mutations and live Push ownership sync stay out of A.
 2. Phase B (depends on A): serialize account-scoped push registrations, cancel and
    fence stale HTTP results, discard old caches/screens and notification routes.
+   **Status:** implemented on `cursor/rn-profiles-phase-b-e87e` (stacked on Phase A).
 3. Phase C (depends on B): add/switch/current-profile deletion/whole-identity
    withdrawal UI with distinct confirmations.
 
@@ -65,32 +66,20 @@ running device SQLite as a test database or create/delete a device profile befor
 an explicit device test phase. No production service, migration of the device DB,
 Firebase private key, or live push delivery is needed for these tests.
 
-## Phase B interfaces (design only — not implemented here)
-
-Phase A leaves these seams for the next PR. Do not call profile mutations from
-device UI until they land.
+## Phase B implementation notes
 
 ### Server / Push ownership
-- `DevicePushToken` (and any native register/unregister path) must key by
-  `(user_id, fcm_token)` so A→B→A can rebind the same device token without
-  leaving the previous profile as the push owner.
-- After a successful `changeProfile` publish, RN must unregister-or-rebind for
-  the previous user then register for the new `me.user.id` while the new Bearer
-  is active. Phase A intentionally does not call `ensurePushRegistration` here.
+- `DevicePushToken.token` is unique; `register_device_token` reassigns `user` on
+  POST (existing Capacitor behavior). A→B→A requires a forced client POST after
+  each successful `changeProfile` publish via `syncPushOwnershipForUser`.
+- RN mirrors SPA `NativePushSessionSync`: bind on `me.user.id` change.
 
 ### Client request fencing
-- Auth/HTTP layer needs a generation or `AbortController` fence bumped on every
-  profile transition so in-flight responses for the old user cannot mutate UI.
-- `queryClient.clear()` already runs on publish; Phase B should also drop
-  user-scoped caches/keys and reset screen-local state that embeds `user.id`.
-
-### AuthProvider / session contracts Phase B depends on
-- `changeProfile(action)` + `profileBusy` (serialized via `createAuthGate`)
-- `commitProfileTransition` publish-after-durable-save semantics
-- Single SecureStore session record (`wase.auth.session.v1`) and transition
-  / signed-out tombstones
-- Native transition responses: JWT+`me` on create/switch/delete; withdraw returns
-  `{ deleted: true, me: { authenticated: false } }` with no pair
+- `bumpRequestFence()` aborts the prior `AbortSignal` and increments a generation.
+- `apiRequest` attaches the fence signal and rejects completed work with
+  `stale_response` when the generation moved (profile publish / logout).
+- `queryClient.clear()` on publish; DM room screens clear draft / optimistic
+  extras when `userId` changes.
 
 ### Out of Phase B
 - Profile add/switch/delete/withdraw UI and confirmation copy → Phase C

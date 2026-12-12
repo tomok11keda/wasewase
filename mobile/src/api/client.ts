@@ -1,6 +1,11 @@
 import { apiConfig, assertLiveNetworkAllowed } from './config';
 import { handleLocalNativeAuth } from '@/src/auth/localAuthMock';
 import { clearTokens, loadTokens, saveTokens } from '@/src/auth/tokenStore';
+import {
+  getRequestFenceGeneration,
+  getRequestFenceSignal,
+  isFenceCurrent,
+} from '@/src/api/requestFence';
 
 export type ApiError = {
   status: number;
@@ -32,7 +37,53 @@ export type RequestOptions = {
   skipAuth?: boolean;
   /** Internal: already attempted refresh once. */
   _retried?: boolean;
+  /**
+   * Skip profile-switch generation fencing (rare). Profile mutations still
+   * bump the fence around publish so ordinary GETs cannot apply as the wrong user.
+   */
+  bypassFence?: boolean;
 };
+
+function mergeAbortSignals(
+  primary: AbortSignal,
+  secondary?: AbortSignal
+): AbortSignal {
+  if (!secondary) return primary;
+  const anyFn = (
+    AbortSignal as typeof AbortSignal & {
+      any?: (signals: AbortSignal[]) => AbortSignal;
+    }
+  ).any;
+  if (typeof anyFn === 'function') {
+    return anyFn([primary, secondary]);
+  }
+  const merged = new AbortController();
+  const forward = () => {
+    try {
+      merged.abort();
+    } catch {
+      /* ignore */
+    }
+  };
+  if (primary.aborted || secondary.aborted) {
+    forward();
+    return merged.signal;
+  }
+  primary.addEventListener('abort', forward, { once: true });
+  secondary.addEventListener('abort', forward, { once: true });
+  return merged.signal;
+}
+
+function assertFenceCurrent(startedAt: number, bypass?: boolean): void {
+  if (bypass) return;
+  if (!isFenceCurrent(startedAt)) {
+    throw new ApiClientError({
+      status: 0,
+      code: 'stale_response',
+      message: 'プロフィール切替により応答を破棄しました。',
+    });
+  }
+}
 
 let memoryAccess: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
@@ -109,6 +160,7 @@ async function refreshAccessToken(): Promise<boolean> {
  * - Other live Django calls stay blocked while allowLiveNetwork=false.
  */
 export async function apiRequest<T>(options: RequestOptions): Promise<T> {
+  const startedAt = getRequestFenceGeneration();
   const method = options.method ?? 'GET';
   const path = normalizePath(options.path);
   const headers: Record<string, string> = {
@@ -154,6 +206,7 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
             : undefined,
       });
     }
+    assertFenceCurrent(startedAt, options.bypassFence);
     return result.body as T;
   }
 
@@ -175,6 +228,10 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
   }
   assertLiveNetworkAllowed(host);
 
+  const signal = options.bypassFence
+    ? options.signal
+    : mergeAbortSignals(getRequestFenceSignal(), options.signal);
+
   let response: Response;
   try {
     response = await fetch(url, {
@@ -188,9 +245,10 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
         : options.body != null
           ? JSON.stringify(options.body)
           : undefined,
-      signal: options.signal,
+      signal,
     });
   } catch (err) {
+    assertFenceCurrent(startedAt, options.bypassFence);
     throw new ApiClientError({
       status: 0,
       code: 'network_error',
@@ -198,6 +256,8 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
         err instanceof Error ? err.message : 'ネットワークに接続できません。',
     });
   }
+
+  assertFenceCurrent(startedAt, options.bypassFence);
 
   if (response.status === 401 && !options.skipAuth && !options._retried) {
     const refreshed = await refreshAccessToken();
@@ -216,6 +276,8 @@ export async function apiRequest<T>(options: RequestOptions): Promise<T> {
       parsed = null;
     }
   }
+
+  assertFenceCurrent(startedAt, options.bypassFence);
 
   if (!response.ok) {
     const body = (parsed ?? {}) as { error?: string; message?: string };

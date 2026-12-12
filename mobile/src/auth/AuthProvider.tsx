@@ -10,15 +10,17 @@ import {
 } from 'react';
 
 import { ApiClientError, setMemoryAccessToken } from '@/src/api/client';
+import { bumpRequestFence } from '@/src/api/requestFence';
 import { queryClient } from '@/src/api/queryClient';
 import * as authApi from '@/src/auth/authApi';
 import { beginTokenTransition, clearTokens, loadTokens, saveTokens } from '@/src/auth/tokenStore';
 import { createAuthGate, commitProfileTransition } from '@/src/auth/profileTransition';
 import type { AuthStatus, MePayload, ProfileAction } from '@/src/auth/types';
 import {
-  ensurePushRegistration,
-  ensurePushUnregister,
-} from '@/src/push/pushRegistration';
+  clearPushOwnershipState,
+  syncPushOwnershipForUser,
+} from '@/src/push/pushOwnership';
+import { ensurePushUnregister } from '@/src/push/pushRegistration';
 
 type AuthContextValue = {
   status: AuthStatus;
@@ -59,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const profile = await authApi.fetchMe();
         setMe(profile);
         setStatus('authenticated');
-        void ensurePushRegistration();
+        void syncPushOwnershipForUser(profile.user?.id ?? null);
         return;
       } catch (err) {
         if (err instanceof ApiClientError && err.status === 401) {
@@ -73,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setMemoryAccessToken(pair.access_token);
             setMe(pair.me);
             setStatus('authenticated');
-            void ensurePushRegistration();
+            void syncPushOwnershipForUser(pair.me.user?.id ?? null);
             return;
           } catch {
             await clearTokens();
@@ -117,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMemoryAccessToken(pair.access_token);
       setMe(pair.me);
       setStatus('authenticated');
-      void ensurePushRegistration();
+      void syncPushOwnershipForUser(pair.me.user?.id ?? null);
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.code === 'email_verification_required') {
@@ -177,6 +179,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Best-effort server revoke; always clear local.
     }
     await clearTokens();
+    bumpRequestFence();
+    clearPushOwnershipState();
     setMemoryAccessToken(null);
     setMe(null);
     setPendingToken(null);
@@ -187,11 +191,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changeProfile = useCallback((action: ProfileAction) => authGate.current.run(async () => {
     setProfileBusy(true);
     setErrorMessage(null);
+    // Cancel in-flight work for the outgoing profile before mutating identity.
+    bumpRequestFence();
     const signedOut = () => {
+      bumpRequestFence();
       setMemoryAccessToken(null);
       setMe(null);
       setStatus('unauthenticated');
       queryClient.clear();
+      void syncPushOwnershipForUser(null);
     };
     try {
       // Resolve an expired access token before capturing the rotating refresh.
@@ -203,12 +211,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         request: () => authApi.transitionProfile(action, previous.refreshToken),
         save: saveTokens, clear: clearTokens, signedOut,
         publish: result => {
-          // Phase B owns Push re-bind and in-flight request fencing after switch.
+          // Fence again so responses started under the old Bearer cannot apply.
+          bumpRequestFence();
           queryClient.clear();
           if ('access_token' in result) {
             setMemoryAccessToken(result.access_token);
             setMe(result.me);
             setStatus('authenticated');
+            void syncPushOwnershipForUser(result.me.user?.id ?? null);
           } else signedOut();
         },
       });

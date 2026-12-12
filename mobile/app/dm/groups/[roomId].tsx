@@ -51,6 +51,14 @@ export default function GroupRoomScreen() {
   const [localExtras, setLocalExtras] = useState<ChatMessage[]>([]);
   const [inviteError, setInviteError] = useState<string | null>(null);
 
+  // Profile switch: drop optimistic/local composer state for the previous user.
+  useEffect(() => {
+    setDraft('');
+    setLocalExtras([]);
+    setLoadingOlder(false);
+    setInviteError(null);
+  }, [userId]);
+
   const roomQuery = useQuery({
     queryKey: queryKeys.dmGroupRoom(roomId, userId),
     enabled:
