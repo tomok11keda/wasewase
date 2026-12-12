@@ -65,7 +65,7 @@ test('registration uses FCM resolver and /api/push-token/ only', () => {
 
 test('AuthProvider + bootstrap wire login/logout/tap', () => {
   const auth = read('src/auth/AuthProvider.tsx');
-  assert.match(auth, /ensurePushRegistration/);
+  assert.match(auth, /syncPushOwnershipForUser/);
   assert.match(auth, /ensurePushUnregister\(\{\s*signal:/);
   const logoutIdx = auth.indexOf('const logout');
   const unregisterIdx = auth.indexOf('ensurePushUnregister', logoutIdx);
