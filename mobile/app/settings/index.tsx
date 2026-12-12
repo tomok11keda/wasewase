@@ -1,13 +1,66 @@
 import { router, Stack } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
 import { useAuth } from '@/src/auth/AuthProvider';
+import {
+  accountDeletionConfirmMessage,
+  FULL_WITHDRAWAL_ORG_WARNING,
+  LAST_OWNER_PROFILE_DELETE_HINT,
+  linkedProfilesFromMe,
+} from '@/src/features/linkedProfiles/linkedProfiles';
+import { LinkedProfileSwitcher } from '@/src/ui/LinkedProfileSwitcher';
 
 export default function SettingsScreen() {
-  const { status, me, logout } = useAuth();
+  const { status, me, logout, changeProfile, profileBusy } = useAuth();
   const user = me?.user;
+  const profiles = linkedProfilesFromMe(me);
+  const hasSibling = profiles.length > 1;
+  const currentHandle = user?.username || '';
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const runDelete = (entireIdentity: boolean) => {
+    if (!user || profileBusy) return;
+    const message = accountDeletionConfirmMessage({
+      entireIdentity,
+      hasSibling,
+      currentHandle,
+    });
+    Alert.alert(entireIdentity ? '完全退会' : 'プロフィール削除', message, [
+      { text: 'キャンセル', style: 'cancel' },
+      {
+        text: '削除する',
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setDeleteError(null);
+            try {
+              if (entireIdentity || !hasSibling) {
+                await changeProfile({
+                  type: 'withdraw',
+                  userId: user.id,
+                  confirmation: 'DELETE_ALL_PROFILES',
+                });
+                router.replace('/login');
+                return;
+              }
+              await changeProfile({
+                type: 'delete',
+                userId: user.id,
+                confirmation: 'DELETE_PROFILE',
+              });
+            } catch (err) {
+              setDeleteError(
+                err instanceof Error ? err.message : '削除できませんでした。'
+              );
+            }
+          })();
+        },
+      },
+    ]);
+  };
 
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
@@ -30,6 +83,8 @@ export default function SettingsScreen() {
             </Pressable>
           </View>
         )}
+
+        {status === 'authenticated' && user ? <LinkedProfileSwitcher /> : null}
 
         <Text style={styles.section}>メニュー</Text>
         <Pressable
@@ -60,10 +115,36 @@ export default function SettingsScreen() {
           <Text style={styles.chevron}>›</Text>
         </Pressable>
 
-        <Text style={styles.note}>
-          通知の詳細設定や退会用の JSON API
-          は未提供のため、この画面では一覧・ログアウトのみ対応しています。ブロックは各ユーザープロフィールから操作できます。
-        </Text>
+        {status === 'authenticated' && user ? (
+          <View style={styles.dangerBlock}>
+            <Text style={styles.section}>その他の設定</Text>
+            <Text style={styles.note}>
+              {LAST_OWNER_PROFILE_DELETE_HINT}
+              {FULL_WITHDRAWAL_ORG_WARNING}
+            </Text>
+            {deleteError ? (
+              <Text style={styles.deleteError}>{deleteError}</Text>
+            ) : null}
+            <Pressable
+              style={styles.dangerRow}
+              disabled={profileBusy}
+              onPress={() => runDelete(false)}
+            >
+              <Text style={styles.dangerText}>
+                {hasSibling ? `@${currentHandle} を削除` : 'アカウントを削除'}
+              </Text>
+            </Pressable>
+            {hasSibling ? (
+              <Pressable
+                style={styles.dangerRow}
+                disabled={profileBusy}
+                onPress={() => runDelete(true)}
+              >
+                <Text style={styles.dangerText}>WaseWaseから完全退会</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
 
         {status === 'authenticated' ? (
           <Pressable
@@ -114,8 +195,24 @@ const styles = StyleSheet.create({
   note: {
     ...typography.meta,
     color: brand.muted,
-    marginTop: spacing.md,
+    marginBottom: spacing.sm,
     lineHeight: 18,
+  },
+  dangerBlock: { marginTop: spacing.sm },
+  dangerRow: {
+    backgroundColor: brand.surface,
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    marginBottom: spacing.xs,
+    borderWidth: 1,
+    borderColor: brand.danger,
+  },
+  dangerText: { color: brand.danger, fontWeight: '700' },
+  deleteError: {
+    ...typography.meta,
+    color: brand.danger,
+    marginBottom: spacing.xs,
   },
   logout: {
     marginTop: spacing.xl,
