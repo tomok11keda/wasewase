@@ -64,3 +64,34 @@ Destructive automated tests use Django's disposable test database. Never use the
 running device SQLite as a test database or create/delete a device profile before
 an explicit device test phase. No production service, migration of the device DB,
 Firebase private key, or live push delivery is needed for these tests.
+
+## Phase B interfaces (design only — not implemented here)
+
+Phase A leaves these seams for the next PR. Do not call profile mutations from
+device UI until they land.
+
+### Server / Push ownership
+- `DevicePushToken` (and any native register/unregister path) must key by
+  `(user_id, fcm_token)` so A→B→A can rebind the same device token without
+  leaving the previous profile as the push owner.
+- After a successful `changeProfile` publish, RN must unregister-or-rebind for
+  the previous user then register for the new `me.user.id` while the new Bearer
+  is active. Phase A intentionally does not call `ensurePushRegistration` here.
+
+### Client request fencing
+- Auth/HTTP layer needs a generation or `AbortController` fence bumped on every
+  profile transition so in-flight responses for the old user cannot mutate UI.
+- `queryClient.clear()` already runs on publish; Phase B should also drop
+  user-scoped caches/keys and reset screen-local state that embeds `user.id`.
+
+### AuthProvider / session contracts Phase B depends on
+- `changeProfile(action)` + `profileBusy` (serialized via `createAuthGate`)
+- `commitProfileTransition` publish-after-durable-save semantics
+- Single SecureStore session record (`wase.auth.session.v1`) and transition
+  / signed-out tombstones
+- Native transition responses: JWT+`me` on create/switch/delete; withdraw returns
+  `{ deleted: true, me: { authenticated: false } }` with no pair
+
+### Out of Phase B
+- Profile add/switch/delete/withdraw UI and confirmation copy → Phase C
+- SPA `/api/v1/me/linked-profiles/*` cookie flows remain the Capacitor path
