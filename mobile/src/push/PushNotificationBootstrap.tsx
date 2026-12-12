@@ -4,10 +4,8 @@ import { Platform } from 'react-native';
 
 import { useAuth } from '@/src/auth/AuthProvider';
 import { hrefFromNotificationData } from '@/src/push/notificationRouting';
-import {
-  attachTokenRefreshListener,
-  ensurePushRegistration,
-} from '@/src/push/pushRegistration';
+import { syncPushOwnershipForUser } from '@/src/push/pushOwnership';
+import { attachTokenRefreshListener } from '@/src/push/pushRegistration';
 
 function openFromData(data: Record<string, unknown> | undefined) {
   const href = hrefFromNotificationData(data);
@@ -19,11 +17,14 @@ function openFromData(data: Record<string, unknown> | undefined) {
 }
 
 /**
- * Wires notification tap → Expo Router and re-runs registration after auth.
- * Capacitor FCM path is untouched (separate binary / Bundle ID).
+ * Wires notification tap → Expo Router and rebinds FCM when the active
+ * profile id changes (SPA NativePushSessionSync parity). Capacitor path
+ * is untouched (separate binary / Bundle ID).
  */
 export function PushNotificationBootstrap() {
-  const { status } = useAuth();
+  const { status, me } = useAuth();
+  const userId =
+    status === 'authenticated' && me?.user?.id != null ? me.user.id : null;
   const handledColdStart = useRef(false);
 
   useEffect(() => {
@@ -75,9 +76,8 @@ export function PushNotificationBootstrap() {
   }, []);
 
   useEffect(() => {
-    if (status !== 'authenticated') return;
-    void ensurePushRegistration();
-  }, [status]);
+    void syncPushOwnershipForUser(userId);
+  }, [userId]);
 
   return null;
 }
