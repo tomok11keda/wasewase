@@ -16,6 +16,7 @@ most two personal profiles. These are not two unrelated saved logins.
    **Status:** implemented on `cursor/rn-profiles-phase-b-e87e` (stacked on Phase A).
 3. Phase C (depends on B): add/switch/current-profile deletion/whole-identity
    withdrawal UI with distinct confirmations.
+   **Status:** implemented on `cursor/rn-profiles-phase-c-e87e` (stacked on B).
 
 Do not run profile-changing device verification until B and C are present.
 Existing SPA/Capacitor routes remain cookie-authenticated and unchanged.

@@ -87,6 +87,10 @@ function RootLayoutNav() {
             options={{ title: 'プロフィール設定', presentation: 'card' }}
           />
           <Stack.Screen
+            name="settings/linked-account"
+            options={{ title: 'アカウントを追加', presentation: 'card' }}
+          />
+          <Stack.Screen
             name="settings/bookmarks"
             options={{ title: 'ブックマーク', presentation: 'card' }}
           />
