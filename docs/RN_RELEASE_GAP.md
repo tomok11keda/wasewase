@@ -1,15 +1,16 @@
 # RN release gap review（Formal land 後）
 
-Accuracy basis: **`main` @ `d220e24`**（#57/#58/#60 land 後。Formal L1–L4 は既に `dbd2e3e`）。  
+Accuracy basis: **`main` @ `0984187`**（#75/#76/#78 linked-profiles A/B/C land 後）。  
 Agents do not operate physical iPhones; device rows remain open until a human checks them.
 
 | Tip | Ref | Notes |
 |-----|-----|-------|
-| **Current** | `main` `d220e24` | #57 release-prep + #58 push + #60 FCM/verify on main |
+| **Current** | `main` `0984187` | #75 Phase A + #76 Phase B + #78 Phase C on main |
+| Prior push land | `d220e24` | #57 release-prep + #58 push + #60 FCM/verify |
 | Prior formal land | `dbd2e3e` | L1–L4; migrations `0080→0086` |
 | Phase 6 / one-click ancestors | `68b97a9` / `db15159` / `9682645` | Historical |
 
-Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md) · [`FORMAL_LAND_STACK.md`](./FORMAL_LAND_STACK.md) · [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
+Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md) · [`RN_LINKED_PROFILES.md`](./RN_LINKED_PROFILES.md) · [`FORMAL_LAND_STACK.md`](./FORMAL_LAND_STACK.md) · [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
 
 ---
 
@@ -17,20 +18,40 @@ Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MAT
 
 | Decision | Verdict | Why |
 |----------|---------|-----|
-| **(a) RN code on `main`** | **DONE** | #52–#56 + #57/#58/#60; leaf `0086_alter_user_options`. Feature flags default **OFF**. |
+| **(a) RN code on `main`** | **DONE** | #52–#56 + #57/#58/#60 + #75/#76/#78; leaf `0086_alter_user_options`. Feature flags default **OFF**. |
 | **(b) App Store RN cutover** (`com.wasewase.app`) | **NO-GO** | No Dev Build soak attested, no push delivery, Bundle ID still `.rn`, Capacitor remains live. |
-| **(c) Continue Dev Build validation** | **GO** | Use [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md); soak against **local/test** Django only. |
+| **(c) Continue Dev Build validation** | **GO** | Use [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md); soak against **local/test** Django only. Include linked-profile switch soak after B/C. |
 | **(d) Render production deploy + migrate** | **HUMAN GATE** | Auto-Deploy OFF; snapshot already taken. Deploy only when ops ready — **not** required to keep validating RN on local API. |
+| **(e) 2026-12-16 App Review submit** | **NO-GO (agent)** | P0 below still open; agents must not run EAS prod build / App Store submit / Render / prod DB. |
+
+---
+
+## 2026-12-16 App Review — P0 blockers
+
+Target: WaseWase 2.0 App Store Review 提出（人間ゲート）。コード統合 #75→#76→#78 は完了。以下が提出直前の残ブロッカー。
+
+| ID | Gap | Status on `0984187` | Exit criteria | Owner |
+|----|-----|---------------------|---------------|-------|
+| ~~AR-P0-LP~~ | Linked profiles A/B/C on `main` | **CLOSED** — #75/#76/#78 merge commits | — | — |
+| AR-P0-1 | **Real-device Dev Build soak**（含: 2プロフィール切替） | Open — no human checklist filled | Complete [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) on EAS Dev Build `.rn`; exercise create/switch/delete + push rebind | Human + Mac |
+| AR-P0-2 | **Push delivery (FCM on device)** | Partial — RNFirebase + expo-notifications + ownership rebind on main; **Google Services 未配置**; **device delivery unproven** | Place `.rn` Firebase files → new Dev Build → receive+tap after A→B→A switch; see [`RN_PUSH.md`](./RN_PUSH.md) | Human |
+| AR-P0-3 | **SecureStore / profile-session soak** | Open — code+CI only (#75 recovery + #76 fence) | Kill/relaunch mid-switch, overnight refresh, 401 recovery, stale_response after switch on Dev Build | Human |
+| AR-P0-4 | **Review build packet** | Open — no EAS prod / App Store from agents | Human-approved EAS build + metadata + screenshots; Bundle ID policy decided (`.rn` TestFlight vs `com.wasewase.app`) | Human |
+| AR-P0-5 | **Capacitor parallel / rollback plan** | Open as ops plan | Keep Capacitor installable; JWT/sponsor flags OFF until soak; phased release notes | Human |
+| AR-P0-6 | **Prod API / Render readiness** | HUMAN GATE — not started | Only if review binary must hit prod; else soak on local/test and defer Render | Human |
+
+**Explicit non-goals until human approval:** production `DATABASE_URL`, Render migrate/deploy, EAS production build, App Store Connect submit.
 
 ---
 
 ## P0 — blocks App Store cutover（main 統合後も残る）
 
-| ID | Gap | Status on `d220e24` | Exit criteria |
-|----|-----|----------------------|---------------|
+| ID | Gap | Status on `0984187` | Exit criteria |
+|----|-----|---------------------|---------------|
 | ~~P0-1~~ | Migration land onto `main` | **CLOSED** — `0081→0086` on main | — |
+| ~~P0-LP~~ | Linked profiles Phase A/B/C | **CLOSED** — #75 JWT create/switch/delete/withdraw; #76 fence + FCM ownership; #78 add/switch/delete UI | Device profile soak → AR-P0-1/2/3 |
 | P0-2 | **Real-device Dev Build soak** | Open — no human checklist filled | Complete [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) on EAS Dev Build `.rn` |
-| P0-3 | **Push delivery (FCM on device)** | Partial — RNFirebase + expo-notifications + `/api/push-token/` on main; **Google Services 未配置**; **device delivery unproven** | Place `.rn` Firebase files → new Dev Build → receive+tap; see [`RN_PUSH.md`](./RN_PUSH.md) |
+| P0-3 | **Push delivery (FCM on device)** | Partial — RNFirebase + expo-notifications + `/api/push-token/` + profile rebind on main; **Google Services 未配置**; **device delivery unproven** | Place `.rn` Firebase files → new Dev Build → receive+tap; see [`RN_PUSH.md`](./RN_PUSH.md) |
 | P0-4 | **SecureStore refresh soak (real sessions)** | Open — code+CI only | Kill/relaunch, rotation, overnight, 401 recovery on Dev Build |
 | P0-5 | **Bundle ID cutover** | Open — ship under `.rn` only | Rebuild deliberately as `com.wasewase.app` after approval |
 | P0-6 | **Rollback / Capacitor stays live** | Open as ops plan | Phased release; JWT flag off preferred; keep Capacitor installable |
@@ -44,11 +65,12 @@ Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MAT
 | P1-1 | OfficialClass student UI flag | Schema+API on main; `WASE_OFFICIAL_CLASS_STUDENT_UI` default False — enable only after Cap/RN QA |
 | P1-2 | Flea edit API | Create/delete done; edit endpoint absent |
 | P1-3 | Org admin / follow | Member surfaces done; admin/follow incomplete |
-| P1-4 | Settings leftovers | mute / notif prefs / account-delete API |
+| P1-4 | Settings leftovers | mute / notif prefs still open; **RN account delete/withdraw landed in #78** (SPA cookie path unchanged) |
 | P1-5 | Deep links `/app/...` | **Mapper + `+native-intent` landed** on this prep branch; Universal Links / production hosts still FUTURE |
 | P1-6 | OTA policy | `updates.enabled=false`; keep dark until cutover plan |
 | P1-7 | Dev Client real-API UI validation | Backend smoke exists; UI success needs human |
 | P1-8 | Device perf (FPS / long lists) | `perf:probe` wall-clock only |
+| P1-9 | Linked-profile UI polish | Avatar URL in switcher, post-switch profile redirect, org-actor switch — deferred (personal profiles in #78 match SPA copy) |
 
 ---
 
@@ -84,11 +106,11 @@ Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MAT
 
 ## App Store 公開までの最短残作業
 
-1. Mac: 既存または新規 **Development Build**（`.rn`）で [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) B
-2. 人間: P0-2 / P0-4 チェックリスト記入
-3. Engineering: `expo-notifications` + EAS rebuild（P0-3）— **別 PR・Build 承認後**
-4. Parity P1 closeout（edit / settings / org / Universal Links）
-5. Cutover packet: Bundle ID → `com.wasewase.app`、OTA 方針、Capacitor 並行、段階リリース（P0-5/6, P1-6）
+1. Mac: 既存または新規 **Development Build**（`.rn`）で [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) B + linked-profile switch soak
+2. 人間: AR-P0-1 / AR-P0-3（旧 P0-2 / P0-4）チェックリスト記入
+3. Engineering: Firebase `.rn` 配置 + EAS rebuild（AR-P0-2 / P0-3）— **人間承認後**
+4. Parity P1 closeout（edit / settings mute / org / Universal Links）
+5. Cutover packet: Bundle ID → `com.wasewase.app`、OTA 方針、Capacitor 並行、段階リリース（P0-5/6, P1-6）— **12/16 提出は人間が決定**
 
 ---
 
@@ -98,7 +120,7 @@ Do this on Mac + physical iPhone. Agents cannot check these boxes.
 
 ### A. Build & install
 
-- [ ] `main` @ `dbd2e3e`（または本 prep PR マージ後 tip）
+- [ ] `main` @ `0984187`（#78 tip）
 - [ ] Bundle ID `com.wasewase.app.rn`
 - [ ] Development Build installed（新規 EAS は人間が実施）
 
@@ -110,6 +132,13 @@ Do this on Mac + physical iPhone. Agents cannot check these boxes.
 ### C–F
 
 Same as prior: auth soak, feature smoke, push (when wired), perf — see [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md).
+
+### Linked profiles（#75/#76/#78）
+
+- [ ] Create second profile → lands on new identity
+- [ ] Switch A→B→A: no stale feed/DM; push token rebound
+- [ ] Delete sibling vs full withdraw confirmations distinct
+- [ ] Mid-switch kill → requires re-login (transition recovery)
 
 ### Explicit non-goals
 
@@ -126,5 +155,6 @@ Same as prior: auth soak, feature smoke, push (when wired), perf — see [`IPHON
 - Core parity matrix student flows **done** (gaps above)
 - Bearer allowlist + RN CI + smoke/one-click harness
 - Capacitor session path unchanged while JWT flag off
+- Linked profiles #75/#76/#78 on `main`（SPA `/api/v1/me/linked-profiles/*` untouched）
 
-Review date: post-formal-land refresh on `dbd2e3e`.
+Review date: post-#78 refresh on `0984187`（2026-12-16 App Review P0 table added）.
