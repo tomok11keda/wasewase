@@ -1,65 +1,98 @@
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 
 /**
- * Dynamic Expo config for WaseWase 2.0 development builds.
+ * Dynamic Expo config — release variants:
+ *   development → Bundle ID com.wasewase.app.rn ("わせわせ Dev")
+ *   production  → Bundle ID com.wasewase.app ("わせわせ", live App Store update)
  *
- * Bundle ID: com.wasewase.app.rn ONLY.
- * Production App Store Capacitor app (com.wasewase.app) is NEVER used here.
+ * Production is selected only when EAS_BUILD_PROFILE or WASE_RELEASE_VARIANT is
+ * "production". Local .env.local cannot flip the store Bundle ID via CHANNEL alone.
  *
  * Push / FCM:
- *   - expo-notifications: permission, presentation, tap routing
- *   - @react-native-firebase/messaging: FCM registration token (iOS+Android)
- *     when GoogleService-Info.plist / google-services.json are present under
- *     mobile/config/firebase/ (see docs/RN_PUSH.md). Without those files,
- *     plugins still install; googleServicesFile is omitted so CI stays green.
- *   - Tokens POST to existing `/api/push-token/` (FCM-only; Capacitor unchanged)
+ *   - expo-notifications + @react-native-firebase/messaging
+ *   - Google Services files must match the variant Bundle ID (fail-fast)
+ *   - Tokens POST to existing `/api/push-token/` (FCM-only)
  */
 
-// CJS helper avoids needing @types/node in app.config.ts for Expo's loader.
-// Local files (via .easignore) or EAS file env vars both count as "present".
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const firebasePresent = require('./config/firebase/present.cjs') as {
-  ios: boolean;
-  android: boolean;
-  resolveIosPath: () => string | null;
-  resolveAndroidPath: () => string | null;
-};
+// CJS helpers — Expo loads app.config without needing @types/node.
+/* eslint-disable @typescript-eslint/no-require-imports */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const releaseVariant = require('./config/releaseVariant.cjs') as any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const firebasePresent = require('./config/firebase/present.cjs') as any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const { assertFirebaseMatchesBundle } = require('./config/firebase/firebaseBundleMatch.cjs') as any;
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+const variant = releaseVariant.resolveReleaseVariant(process.env);
+const isProduction = variant === 'production';
+const bundleIdentifier = releaseVariant.bundleIdForVariant(variant);
+
 const hasIosGoogleServices = Boolean(firebasePresent.ios);
 const hasAndroidGoogleServices = Boolean(firebasePresent.android);
 const iosGoogleServicesFile =
   firebasePresent.resolveIosPath?.() ||
-  './config/firebase/GoogleService-Info.plist';
+  (isProduction
+    ? './config/firebase/production/GoogleService-Info.plist'
+    : './config/firebase/GoogleService-Info.plist');
 const androidGoogleServicesFile =
   firebasePresent.resolveAndroidPath?.() ||
-  './config/firebase/google-services.json';
+  (isProduction
+    ? './config/firebase/production/google-services.json'
+    : './config/firebase/google-services.json');
+
+// Fail before native build when Firebase Bundle ID disagrees with the variant.
+// Development: optional files (CI without secrets). Production: iOS plist required.
+assertFirebaseMatchesBundle({
+  iosPath: firebasePresent.absoluteIosPath?.() ?? null,
+  androidPath: firebasePresent.absoluteAndroidPath?.() ?? null,
+  expectedBundleId: bundleIdentifier,
+  requirePresent: isProduction,
+});
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const apiBase =
-    process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || 'http://127.0.0.1:8000';
-  const allowLive = ['1', 'true', 'yes', 'on'].includes(
-    String(process.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK || '').toLowerCase()
-  );
-  const useMock = !['0', 'false', 'no', 'off'].includes(
-    String(process.env.EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK ?? 'true').toLowerCase()
-  );
-  const isDevChannel =
-    process.env.EAS_BUILD_PROFILE !== 'production' &&
-    process.env.EXPO_PUBLIC_CHANNEL !== 'production';
+  let apiBase: string;
+  let allowLive: boolean;
+  let useMock: boolean;
+
+  if (isProduction) {
+    // Never honor EXPO_PUBLIC_API_BASE_URL / .env.local for store builds.
+    apiBase = releaseVariant.assertProductionApiBase(
+      releaseVariant.productionApiBaseFromEnv(process.env)
+    );
+    allowLive = true;
+    useMock = false;
+  } else {
+    apiBase =
+      process.env.EXPO_PUBLIC_API_BASE_URL?.trim() || 'http://127.0.0.1:8000';
+    allowLive = ['1', 'true', 'yes', 'on'].includes(
+      String(process.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK || '').toLowerCase()
+    );
+    useMock = !['0', 'false', 'no', 'off'].includes(
+      String(process.env.EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK ?? 'true').toLowerCase()
+    );
+  }
 
   const easProjectId =
     process.env.EXPO_PUBLIC_EAS_PROJECT_ID?.trim() ||
     '3367bca4-a9ea-4131-8598-6a92bc6d2b62';
 
   const iosInfoPlist: Record<string, unknown> = {
-    NSLocalNetworkUsageDescription:
-      'わせわせ開発ビルドが、同じWi-Fi上のローカル Django サーバに接続します。',
-    NSAppTransportSecurity: {
-      NSAllowsArbitraryLoads: false,
-      NSAllowsLocalNetworking: true,
-    },
     ITSAppUsesNonExemptEncryption: false,
     UIBackgroundModes: ['remote-notification', 'fetch'],
   };
+  if (!isProduction) {
+    iosInfoPlist.NSLocalNetworkUsageDescription =
+      'わせわせ開発ビルドが、同じWi-Fi上のローカル Django サーバに接続します。';
+    iosInfoPlist.NSAppTransportSecurity = {
+      NSAllowsArbitraryLoads: false,
+      NSAllowsLocalNetworking: true,
+    };
+  } else {
+    iosInfoPlist.NSAppTransportSecurity = {
+      NSAllowsArbitraryLoads: false,
+    };
+  }
 
   const plugins: ExpoConfig['plugins'] = [
     'expo-router',
@@ -72,7 +105,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       },
     ],
     'expo-secure-store',
-    'expo-dev-client',
+    ...(isProduction ? [] : (['expo-dev-client'] as const)),
     [
       'expo-image-picker',
       {
@@ -103,22 +136,23 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: 'わせわせ Dev',
+    name: releaseVariant.appNameForVariant(variant),
     slug: 'wasewase',
     version: '2.0.0',
     orientation: 'portrait',
     icon: './assets/images/icon.png',
-    scheme: 'wasewase-dev',
+    scheme: releaseVariant.schemeForVariant(variant),
     userInterfaceStyle: 'light',
     ios: {
       supportsTablet: true,
-      bundleIdentifier: 'com.wasewase.app.rn',
+      bundleIdentifier,
+      // Cap live is MARKETING 1.0.2 / build 36 — store RN update must be newer.
+      buildNumber: process.env.EAS_BUILD_NUMBER || (isProduction ? '37' : '1'),
       infoPlist: iosInfoPlist,
       entitlements: {
-        // Development Builds use sandbox APNs; Xcode/EAS flips for release archives.
-        'aps-environment': 'development',
+        'aps-environment': isProduction ? 'production' : 'development',
       },
-      ...(hasIosGoogleServices
+      ...(hasIosGoogleServices || isProduction
         ? { googleServicesFile: iosGoogleServicesFile }
         : {}),
     },
@@ -130,7 +164,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         monochromeImage: './assets/images/android-icon-monochrome.png',
       },
       predictiveBackGestureEnabled: false,
-      package: 'com.wasewase.app.rn',
+      package: bundleIdentifier,
+      versionCode: isProduction ? 37 : 1,
       ...(hasAndroidGoogleServices
         ? { googleServicesFile: androidGoogleServicesFile }
         : {}),
@@ -148,7 +183,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       apiBaseUrl: apiBase,
       allowLiveNetwork: allowLive,
       useNativeAuthMock: useMock,
-      isDevChannel,
+      isDevChannel: !isProduction,
+      releaseVariant: variant,
+      bundleIdentifier,
       firebaseConfigPresent: {
         ios: hasIosGoogleServices,
         android: hasAndroidGoogleServices,

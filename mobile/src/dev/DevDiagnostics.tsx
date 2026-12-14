@@ -73,7 +73,9 @@ export function DevDiagnostics({
       </Pressable>
       {open ? (
         <View style={styles.panel}>
-          <Text style={styles.line}>bundle: com.wasewase.app.rn</Text>
+          <Text style={styles.line}>
+            variant={apiConfig.releaseVariant} bundle={apiConfig.bundleIdentifier}
+          </Text>
           <Text style={styles.line}>api: {apiConfig.apiBaseUrl}</Text>
           <Text style={styles.line}>
             live={String(apiConfig.allowLiveNetwork)} mock=

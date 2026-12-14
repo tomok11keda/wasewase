@@ -77,11 +77,35 @@ test('Tailscale requires exact opt-in host, HTTPS, live network and development 
   }
 });
 
-test('production hosts remain blocked even with explicit opt-in', () => {
+test('development channel blocks production hosts even with explicit opt-in', () => {
   for (const target of ['wasewase.com', 'www.wasewase.com', 'wasewase.onrender.com']) {
     assert.throws(() => config({ base: `https://${target}`, selected: target })
       .assertLiveNetworkAllowed(target), /production/);
   }
+});
+
+test('production release variant allows only formal production hosts', () => {
+  const prod = load('src/api/config.ts', {
+    'expo-constants': {
+      __esModule: true,
+      default: {
+        expoConfig: {
+          extra: {
+            releaseVariant: 'production',
+            apiBaseUrl: 'https://wasewase.onrender.com',
+            allowLiveNetwork: true,
+            useNativeAuthMock: false,
+            isDevChannel: false,
+            bundleIdentifier: 'com.wasewase.app',
+          },
+        },
+      },
+    },
+  }, { process: { env: {} } });
+  assert.doesNotThrow(() => prod.assertLiveNetworkAllowed('wasewase.onrender.com'));
+  assert.doesNotThrow(() => prod.assertLiveNetworkAllowed('wasewase.com'));
+  assert.throws(() => prod.assertLiveNetworkAllowed('127.0.0.1'));
+  assert.throws(() => prod.assertLiveNetworkAllowed(host));
 });
 
 test('push registration, unregister and re-registration omit cookies and retain Bearer', async () => {

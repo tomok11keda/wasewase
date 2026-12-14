@@ -37,6 +37,8 @@ test('.easignore exists at git root and re-includes Firebase configs last', () =
   const text = read(easPath);
   assert.match(text, /!mobile\/config\/firebase\/GoogleService-Info\.plist/);
   assert.match(text, /!mobile\/config\/firebase\/google-services\.json/);
+  assert.match(text, /!mobile\/config\/firebase\/production\/GoogleService-Info\.plist/);
+  assert.match(text, /!mobile\/config\/firebase\/production\/google-services\.json/);
   // Negations must be after ignore rules so they win.
   const lines = text.split(/\r?\n/).map((l) => l.trim());
   const idx = (pred) => {
@@ -48,12 +50,16 @@ test('.easignore exists at git root and re-includes Firebase configs last', () =
   };
   const iosBang = idx((l) => l === '!mobile/config/firebase/GoogleService-Info.plist');
   const androidBang = idx((l) => l === '!mobile/config/firebase/google-services.json');
+  const iosProdBang = idx(
+    (l) => l === '!mobile/config/firebase/production/GoogleService-Info.plist'
+  );
   const lastPlistIgnore = idx(
     (l) => l === '*.plist' || l === 'GoogleService-Info.plist'
   );
   const lastAndroidIgnore = idx((l) => l === '**/google-services.json');
   assert.ok(iosBang > lastPlistIgnore, 'iOS un-ignore must follow *.plist / GoogleService ignore');
   assert.ok(androidBang > lastAndroidIgnore, 'Android un-ignore must follow google-services ignore');
+  assert.ok(iosProdBang > lastPlistIgnore, 'production iOS un-ignore must follow plist ignore');
   // Still keep other secrets out of the archive.
   for (const secret of ['*.p8', '*.p12', '*.key', '*.pem', '.env', '.env.local', '*.jks']) {
     assert.ok(text.includes(secret), `.easignore must still ignore ${secret}`);
@@ -73,6 +79,11 @@ test('.easignore un-ignores Firebase paths that gitignore would drop', () => {
   const ig = loadIgnore(patternsFromEasignore());
   assert.equal(ig.ignores(IOS_REL), false, 'EAS archive should include iOS plist when present');
   assert.equal(ig.ignores(ANDROID_REL), false, 'EAS archive should include Android json when present');
+  assert.equal(
+    ig.ignores('mobile/config/firebase/production/GoogleService-Info.plist'),
+    false,
+    'EAS archive should include production iOS plist when present'
+  );
   assert.equal(ig.ignores('mobile/config/firebase/other.plist'), true);
   assert.equal(ig.ignores('secrets/AuthKey.p8'), true);
   assert.equal(ig.ignores('mobile/.env.local'), true);

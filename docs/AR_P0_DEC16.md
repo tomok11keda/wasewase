@@ -130,9 +130,9 @@ Prerequisite: 「わせわせ Dev」(`com.wasewase.app.rn`) on a **physical** iP
 | Item | Finding | Severity |
 |------|---------|----------|
 | Live App Store binary | Capacitor `com.wasewase.app` | Keep |
-| RN Bundle ID in **all** EAS profiles | Hard-coded `com.wasewase.app.rn` in `mobile/app.config.ts` — **no production Bundle ID switch** | **Blocker for RN→live update** |
+| RN Bundle ID variants | **Wired** — development `.rn` / production `com.wasewase.app` via [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) | Human: confirm Firebase+signing |
 | EAS `development` | Dev Client, live network ON, mock OFF | OK for soak |
-| EAS `production` | `EXPO_PUBLIC_ALLOW_LIVE_NETWORK=false`, channel production, `updates.enabled=false` | **Cannot hit API as shipped**; cutover needs approved env + Bundle ID change |
+| EAS `production` | store distribution + formal prod API allowlist | **Do not build until approval**; JWT/flags/signing unconfirmed |
 | EAS `submit.production` | Empty stub in `eas.json` | Not configured for Connect |
 | API host allowlist | Blocks production hosts (`wasewase.onrender.com`) unless explicitly redesigned | Blocks accidental prod writes from Dev |
 | Firebase in repo | Intentionally absent; `.easignore` re-includes when present on Mac | Blocks FCM until human places files |

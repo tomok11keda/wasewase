@@ -9,40 +9,39 @@ const repo = join(root, '..');
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
 const readRepo = (rel) => readFileSync(join(repo, rel), 'utf8');
 
-test('bundleIdentifier is com.wasewase.app.rn only', () => {
+test('development default Bundle ID remains .rn; production selects store id', () => {
   const cfg = read('app.config.ts');
-  assert.match(cfg, /bundleIdentifier:\s*'com\.wasewase\.app\.rn'/);
-  assert.doesNotMatch(cfg, /bundleIdentifier:\s*'com\.wasewase\.app'/);
-  assert.match(cfg, /package:\s*'com\.wasewase\.app\.rn'/);
-  assert.doesNotMatch(
-    cfg,
-    /ios:\s*\{[^}]*bundleIdentifier:\s*'com\.wasewase\.app'/s
-  );
+  assert.match(cfg, /com\.wasewase\.app\.rn/);
+  assert.match(cfg, /bundleIdForVariant/);
+  assert.match(cfg, /resolveReleaseVariant/);
+  // Must not hard-code store Bundle ID as the only ios.bundleIdentifier literal.
+  assert.match(cfg, /bundleIdentifier,/);
 });
 
-test('expo-dev-client is a dependency and a config plugin', () => {
+test('expo-dev-client is a dependency; production variant omits the plugin', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.ok(pkg.dependencies['expo-dev-client']);
   assert.match(pkg.dependencies['expo-dev-client'], /^~?58\./);
   assert.doesNotMatch(pkg.dependencies['expo-dev-client'], /^~?6\./);
   const cfg = read('app.config.ts');
-  assert.match(cfg, /'expo-dev-client'/);
+  assert.match(cfg, /expo-dev-client/);
+  assert.match(cfg, /isProduction \? \[\]/);
   assert.match(cfg, /version:\s*'2\.0\.0'/);
   assert.doesNotMatch(cfg, /version:\s*'2\.0\.0-dev'/);
 });
 
-test('eas development profile is device Dev Client', () => {
+test('eas development profile is device Dev Client; production is store', () => {
   const eas = JSON.parse(read('eas.json'));
   assert.equal(eas.build.development.developmentClient, true);
   assert.equal(eas.build.development.distribution, 'internal');
   assert.equal(eas.build.development.ios.simulator, false);
+  assert.equal(eas.build.development.env.WASE_RELEASE_VARIANT, 'development');
+  assert.equal(eas.build.production.distribution, 'store');
+  assert.equal(eas.build.production.env.WASE_RELEASE_VARIANT, 'production');
+  assert.equal(eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK, 'true');
   assert.equal(
-    eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK,
-    'false'
-  );
-  assert.equal(
-    eas.build.production.env.EXPO_PUBLIC_API_BASE_URL,
-    undefined
+    eas.build.production.env.EXPO_PUBLIC_PRODUCTION_API_BASE_URL,
+    'https://wasewase.onrender.com'
   );
   assert.equal(eas.build.development.channel, undefined);
   assert.equal(
@@ -60,9 +59,12 @@ test('OTA disabled and expo-updates not required for Dev Build', () => {
   assert.equal(pkg.dependencies['expo-updates'], undefined);
 });
 
-test('deep link scheme is wasewase-dev', () => {
+test('deep link schemes cover Dev and store variants', () => {
   const cfg = read('app.config.ts');
-  assert.match(cfg, /scheme:\s*'wasewase-dev'/);
+  assert.match(cfg, /schemeForVariant/);
+  const release = read('config/releaseVariant.cjs');
+  assert.match(release, /wasewase-dev/);
+  assert.match(release, /['"]wasewase['"]/);
 });
 
 test('dev build docs and scripts exist', () => {

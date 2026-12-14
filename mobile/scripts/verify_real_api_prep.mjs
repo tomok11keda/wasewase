@@ -64,12 +64,19 @@ test('iphone django helper prefers phase5/phase4 tips', () => {
   assert.match(sh, /prepare_iphone_dev_db/);
 });
 
-test('docs and eas keep production live network off by default', () => {
+test('docs exist; production EAS allows only formal prod API host', () => {
   assert.ok(existsSync(join(repo, 'docs/IPHONE_REAL_API.md')));
   assert.ok(existsSync(join(repo, 'docs/IPHONE_DEVICE_VALIDATION.md')));
   const eas = JSON.parse(read('eas.json'));
-  assert.equal(eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK, 'false');
+  assert.equal(eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK, 'true');
+  assert.equal(
+    eas.build.production.env.EXPO_PUBLIC_PRODUCTION_API_BASE_URL,
+    'https://wasewase.onrender.com'
+  );
   assert.ok(eas.build.development.developmentClient);
+  const cfg = read('src/api/config.ts');
+  assert.match(cfg, /isProductionRelease/);
+  assert.match(cfg, /Production release refuses/);
 });
 
 console.log('real api prep verify OK');

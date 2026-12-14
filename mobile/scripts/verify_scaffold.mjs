@@ -57,11 +57,14 @@ test('query provider and secure storage seams exist', () => {
   assert.match(read('app/_layout.tsx'), /AppProviders/);
 });
 
-test('app identity uses rn suffix to avoid Capacitor collision', () => {
+test('app identity defaults to .rn; production variant can select store id', () => {
   const cfg = read('app.config.ts');
-  assert.match(cfg, /bundleIdentifier:\s*'com\.wasewase\.app\.rn'/);
-  assert.match(cfg, /package:\s*'com\.wasewase\.app\.rn'/);
-  assert.match(cfg, /scheme:\s*'wasewase-dev'/);
+  assert.match(cfg, /com\.wasewase\.app\.rn/);
+  assert.match(cfg, /bundleIdForVariant|resolveReleaseVariant/);
+  assert.match(cfg, /schemeForVariant/);
+  const release = read('config/releaseVariant.cjs');
+  assert.match(release, /BUNDLE_DEV = 'com\.wasewase\.app\.rn'/);
+  assert.match(release, /BUNDLE_PROD = 'com\.wasewase\.app'/);
 });
 
 console.log('scaffold verify OK');
