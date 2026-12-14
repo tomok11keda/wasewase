@@ -63,6 +63,22 @@ class NativeJwtAuthTests(TestCase):
         self.assertEqual(res.status_code, 404)
         self.assertEqual(res.json()["error"], "native_auth_disabled")
 
+    def test_flag_off_with_browse_gate_is_not_authentication_required(self):
+        """Deploy canary: allowlisted native path must reach the view.
+
+        Live Render historically returned 401 authentication_required when
+        /api/v1/native was missing from BrowseModeGate allowlist.
+        """
+        with override_settings(
+            WASE_NATIVE_JWT_AUTH_ENABLED=False,
+            BROWSE_MODE_GATE_ENABLED=True,
+        ):
+            res = self._login()
+        self.assertEqual(res.status_code, 404, res.content)
+        body = res.json()
+        self.assertEqual(body.get("error"), "native_auth_disabled")
+        self.assertNotEqual(body.get("message"), "authentication_required")
+
     def test_login_succeeds_when_browse_mode_gate_enabled(self):
         """Anonymous native login must not be blocked as student-data 401."""
         with override_settings(BROWSE_MODE_GATE_ENABLED=True):

@@ -15,7 +15,7 @@ Cross-links: [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) · [`AR_P0_DEC
 | Development `verify:release-variant` | **GO** (Firebase optional) |
 | Production `verify:release-variant` on agent | **NO-GO** — production plist absent on this VM |
 | EAS Apple Distribution / APNs mapping | **UNCONFIRMED** — `eas` not logged in on agent |
-| Production JWT usable on Render | **NO-GO (blocker)** — see §4 |
+| Production JWT usable on Render | **NO-GO (blocker)** — BrowseModeGate undeployed allowlist; see [`NATIVE_JWT_RENDER_401.md`](./NATIVE_JWT_RENDER_401.md) |
 | Local iPhone soak environment on agent | **STOPPED** — sqlite preserved; Mac restart required |
 | **Formal App Review submit** | **NO-GO** |
 
@@ -80,7 +80,7 @@ Host probed: `https://wasewase.onrender.com` (Cap WebView origin).
 | `GET /api/v1/me/` | 200 `authenticated:false` | API up; SPA flags present |
 | `GET /app/` → login | 200 SPA | Cap path live |
 | `POST /api/v1/auth/login/` | 403 `csrf_failed` | SPA cookie login route exists |
-| `POST /api/v1/native/auth/login/` | 401 `authentication_required` | **Not** `native_auth_disabled` (404) — request never reaches native view (browse/login redirect). Likely **native routes not on live deploy** and/or JWT not enabled |
+| `POST /api/v1/native/auth/login/` | 401 `authentication_required` | **Root cause:** live `BrowseModeGate` lacks `/api/v1/native` allowlist (pre-`bc40975` deploy). View never runs. Details: [`NATIVE_JWT_RENDER_401.md`](./NATIVE_JWT_RENDER_401.md) |
 | `wasewase.com` | DNS fail from agent | Not used as API base |
 
 Code default: `WASE_NATIVE_JWT_AUTH_ENABLED=False`. Enabling requires **human Render env change** (out of scope until approval).
