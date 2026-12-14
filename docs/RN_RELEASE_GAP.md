@@ -1,18 +1,19 @@
 # RN release gap review（Formal land 後）
 
-Accuracy basis: **`main` @ `1b2107e`**（#75/#76/#78/#79 + AR-P0 pack）。  
+Accuracy basis: release-variant tip — [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md).  
 Agents do not operate physical iPhones; device rows remain open until a human checks them.  
 Execution pack: [`AR_P0_DEC16.md`](./AR_P0_DEC16.md).
 
 | Tip | Ref | Notes |
 |-----|-----|-------|
-| **Current** | `main` `1b2107e` | #79 P0 docs + #75/#76/#78 linked-profiles on main |
+| **Current** | release-variants PR | development=.rn · production=`com.wasewase.app` |
+| Prior AR-P0 pack | `main` `7f3b9fd` / `1b2107e` | #80 / #79 |
 | Prior profiles tip | `0984187` | #78 Phase C merge |
 | Prior push land | `d220e24` | #57 release-prep + #58 push + #60 FCM/verify |
 | Prior formal land | `dbd2e3e` | L1–L4; migrations `0080→0086` |
 | Phase 6 / one-click ancestors | `68b97a9` / `db15159` / `9682645` | Historical |
 
-Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md) · [`RN_LINKED_PROFILES.md`](./RN_LINKED_PROFILES.md) · [`FORMAL_LAND_STACK.md`](./FORMAL_LAND_STACK.md) · [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
+Cross-links: [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) · [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MATRIX.md`](./RN_PARITY_MATRIX.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md) · [`RN_LINKED_PROFILES.md`](./RN_LINKED_PROFILES.md) · [`FORMAL_LAND_STACK.md`](./FORMAL_LAND_STACK.md) · [`IPHONE_DEVICE_VALIDATION.md`](./IPHONE_DEVICE_VALIDATION.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md)
 
 ---
 
