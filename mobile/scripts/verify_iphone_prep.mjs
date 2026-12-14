@@ -7,19 +7,25 @@ import test from 'node:test';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
 
-test('dev bundle id is .rn not production', () => {
+test('dev default stays .rn; production variant is explicit', () => {
   const cfg = read('app.config.ts');
   assert.match(cfg, /com\.wasewase\.app\.rn/);
-  assert.doesNotMatch(cfg, /bundleIdentifier:\s*'com\.wasewase\.app'/);
+  assert.match(cfg, /resolveReleaseVariant/);
   assert.match(cfg, /NSAllowsLocalNetworking:\s*true/);
   assert.match(cfg, /NSAllowsArbitraryLoads:\s*false/);
   assert.match(cfg, /expo-dev-client/);
 });
 
-test('eas profiles exist and production keeps live network off', () => {
+test('eas profiles: development Dev Client; production store + prod API', () => {
   const eas = JSON.parse(read('eas.json'));
   assert.ok(eas.build.development.developmentClient);
-  assert.equal(eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK, 'false');
+  assert.equal(eas.build.development.env.WASE_RELEASE_VARIANT, 'development');
+  assert.equal(eas.build.production.env.WASE_RELEASE_VARIANT, 'production');
+  assert.equal(eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK, 'true');
+  assert.equal(
+    eas.build.production.env.EXPO_PUBLIC_PRODUCTION_API_BASE_URL,
+    'https://wasewase.onrender.com'
+  );
   // OTA channels intentionally absent — channel requires expo-updates + updates.url.
   assert.equal(eas.build.development.channel, undefined);
   assert.equal(eas.build['development-simulator']?.channel, undefined);

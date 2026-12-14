@@ -11,6 +11,7 @@
         "simulator": false
       },
       "env": {
+        "WASE_RELEASE_VARIANT": "development",
         "EXPO_PUBLIC_CHANNEL": "development",
         "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK": "false",
         "EXPO_PUBLIC_ALLOW_LIVE_NETWORK": "true",
@@ -25,6 +26,7 @@
         "simulator": true
       },
       "env": {
+        "WASE_RELEASE_VARIANT": "development",
         "EXPO_PUBLIC_CHANNEL": "development",
         "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK": "true",
         "EXPO_PUBLIC_ALLOW_LIVE_NETWORK": "false",
@@ -34,6 +36,7 @@
     "preview": {
       "distribution": "internal",
       "env": {
+        "WASE_RELEASE_VARIANT": "development",
         "EXPO_PUBLIC_CHANNEL": "preview",
         "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK": "false",
         "EXPO_PUBLIC_ALLOW_LIVE_NETWORK": "true",
@@ -41,10 +44,15 @@
       }
     },
     "production": {
+      "distribution": "store",
+      "autoIncrement": "buildNumber",
       "env": {
+        "WASE_RELEASE_VARIANT": "production",
         "EXPO_PUBLIC_CHANNEL": "production",
         "EXPO_PUBLIC_USE_NATIVE_AUTH_MOCK": "false",
-        "EXPO_PUBLIC_ALLOW_LIVE_NETWORK": "false",
+        "EXPO_PUBLIC_ALLOW_LIVE_NETWORK": "true",
+        "EXPO_PUBLIC_SHOW_DEV_DIAGNOSTICS": "0",
+        "EXPO_PUBLIC_PRODUCTION_API_BASE_URL": "https://wasewase.onrender.com",
         "EXPO_PUBLIC_EAS_PROJECT_ID": "3367bca4-a9ea-4131-8598-6a92bc6d2b62"
       }
     }

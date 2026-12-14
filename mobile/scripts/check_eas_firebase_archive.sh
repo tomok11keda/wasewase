@@ -26,12 +26,14 @@ echo "OK  .easignore at git root (EAS project dir=mobile/; paths use mobile/...)
 
 IOS_LOCAL="config/firebase/GoogleService-Info.plist"
 ANDROID_LOCAL="config/firebase/google-services.json"
+IOS_PROD="config/firebase/production/GoogleService-Info.plist"
+ANDROID_PROD="config/firebase/production/google-services.json"
 
-echo "== local presence (paths only) =="
+echo "== local presence (paths only; development=.rn production=store) =="
 if [[ -f "$IOS_LOCAL" ]]; then
   BYTES=$(wc -c < "$IOS_LOCAL" | tr -d ' ')
   HASH=$(shasum -a 256 "$IOS_LOCAL" | awk '{print substr($1,1,12)}')
-  echo "OK  iOS plist present  bytes=$BYTES sha256_12=$HASH"
+  echo "OK  iOS plist (development) present  bytes=$BYTES sha256_12=$HASH"
 else
   echo "WARN iOS plist missing at $IOS_LOCAL"
   echo "     Place GoogleService-Info.plist (com.wasewase.app.rn) or set EAS file env GOOGLE_SERVICES_PLIST"
@@ -39,9 +41,25 @@ fi
 if [[ -f "$ANDROID_LOCAL" ]]; then
   BYTES=$(wc -c < "$ANDROID_LOCAL" | tr -d ' ')
   HASH=$(shasum -a 256 "$ANDROID_LOCAL" | awk '{print substr($1,1,12)}')
-  echo "OK  Android json present bytes=$BYTES sha256_12=$HASH"
+  echo "OK  Android json (development) present bytes=$BYTES sha256_12=$HASH"
 else
   echo "WARN Android json missing at $ANDROID_LOCAL (optional for this iOS-first check)"
+fi
+if [[ -f "$IOS_PROD" ]]; then
+  BYTES=$(wc -c < "$IOS_PROD" | tr -d ' ')
+  HASH=$(shasum -a 256 "$IOS_PROD" | awk '{print substr($1,1,12)}')
+  echo "OK  iOS plist (production) present  bytes=$BYTES sha256_12=$HASH"
+else
+  echo "WARN production iOS plist missing at $IOS_PROD (required for EAS production)"
+fi
+if [[ -f "$ANDROID_PROD" ]]; then
+  BYTES=$(wc -c < "$ANDROID_PROD" | tr -d ' ')
+  HASH=$(shasum -a 256 "$ANDROID_PROD" | awk '{print substr($1,1,12)}')
+  echo "OK  Android json (production) present bytes=$BYTES sha256_12=$HASH"
+fi
+node "$MOBILE/scripts/verify_release_variant_prebuild.mjs" || true
+if [[ "${EAS_PROFILE:-development}" == "production" ]]; then
+  EAS_BUILD_PROFILE=production node "$MOBILE/scripts/verify_release_variant_prebuild.mjs"
 fi
 
 echo "== offline .easignore archive simulation =="

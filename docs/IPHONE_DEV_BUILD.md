@@ -3,6 +3,9 @@
 App Store の Capacitor アプリ（`com.wasewase.app`）とは**別アプリ**として  
 RN 開発ビルド（`com.wasewase.app.rn` / 表示名「わせわせ Dev」）を入れるための手順です。
 
+Store 更新用の production variant（`com.wasewase.app`）は  
+[`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) を参照。**この文書の手順は development のみ。**
+
 Cloud Agent / この VM では **iPhone へのインストールはできません**。  
 以下はすべて **ユーザーの Mac** で実行する作業です。
 

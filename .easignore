@@ -61,9 +61,13 @@ coverage/
 **/google-services.json
 GoogleService-Info.plist
 
-# --- Re-include only the Dev Client Firebase configs (must stay last) ---
-# Local Mac files stay gitignored; .easignore lets EAS archive them for Dev Builds.
-# Prefer EAS file env vars (GOOGLE_SERVICES_PLIST / GOOGLE_SERVICES_JSON) when files
-# are not on the machine that runs `eas build` — see mobile/config/firebase/README.md.
+# --- Re-include Firebase configs for both variants (must stay last) ---
+# Local Mac files stay gitignored; .easignore lets EAS archive them.
+# development → mobile/config/firebase/* (.rn)
+# production  → mobile/config/firebase/production/* (com.wasewase.app)
+# Prefer EAS file env vars when files are not on the build machine —
+# see mobile/config/firebase/README.md.
 !mobile/config/firebase/GoogleService-Info.plist
 !mobile/config/firebase/google-services.json
+!mobile/config/firebase/production/GoogleService-Info.plist
+!mobile/config/firebase/production/google-services.json
