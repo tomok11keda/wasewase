@@ -4,7 +4,8 @@
 
 Agents は EAS 送信・実機操作をしない。以下は **Mac + 実機** の人間作業。
 
-基準 tip: `main` @ `fb925de`（Push logout unregister #71 後）+ tunnel 502 harden
+基準 tip: `main` @ `1b2107e`（linked-profiles #75/#76/#78 + AR-P0 pack #79）  
+Linked-profile soak: [`AR_P0_DEC16.md`](./AR_P0_DEC16.md)
 
 ---
 
@@ -129,6 +130,9 @@ EXPO_PUBLIC_API_BASE_URL=http://127.0.0.1:8000 npm run smoke:real-api
 | 10 | ログアウトでトークン解除 / 再ログイン再登録 | 実機未検証 |
 | 11 | `send_dev_push_probe --send` → foreground / background / terminated 受信 | 実機未検証 |
 | 12 | 通知タップ → deep link 画面 | 実機未検証 |
+| 13 | プロフィール追加 → A→B→A 切替 → 兄弟削除 / 完全退会 → ログアウト | 実機未検証 — [`AR_P0_DEC16.md`](./AR_P0_DEC16.md) §1 |
+| 14 | 切替後に同一 FCM がアクティブ user へ再バインド（行は1件） | 実機未検証 — §2 |
+| 15 | 切替後にホーム/DM/下書きが前プロフィールを残さない | 実機未検証 — §3 |
 
 Push **配送**はローカル Django に Firebase Admin + `PUSH_NOTIFICATIONS_ENABLED=1` が必要。  
 `npm run doctor:push` で資格情報の有無のみ確認（秘密は出さない）。  

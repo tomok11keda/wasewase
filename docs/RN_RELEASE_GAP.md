@@ -1,11 +1,13 @@
 # RN release gap review（Formal land 後）
 
-Accuracy basis: **`main` @ `0984187`**（#75/#76/#78 linked-profiles A/B/C land 後）。  
-Agents do not operate physical iPhones; device rows remain open until a human checks them.
+Accuracy basis: **`main` @ `1b2107e`**（#75/#76/#78/#79 + AR-P0 pack）。  
+Agents do not operate physical iPhones; device rows remain open until a human checks them.  
+Execution pack: [`AR_P0_DEC16.md`](./AR_P0_DEC16.md).
 
 | Tip | Ref | Notes |
 |-----|-----|-------|
-| **Current** | `main` `0984187` | #75 Phase A + #76 Phase B + #78 Phase C on main |
+| **Current** | `main` `1b2107e` | #79 P0 docs + #75/#76/#78 linked-profiles on main |
+| Prior profiles tip | `0984187` | #78 Phase C merge |
 | Prior push land | `d220e24` | #57 release-prep + #58 push + #60 FCM/verify |
 | Prior formal land | `dbd2e3e` | L1–L4; migrations `0080→0086` |
 | Phase 6 / one-click ancestors | `68b97a9` / `db15159` / `9682645` | Historical |
@@ -30,15 +32,15 @@ Cross-links: [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md) · [`RN_PARITY_MAT
 
 Target: WaseWase 2.0 App Store Review 提出（人間ゲート）。コード統合 #75→#76→#78 は完了。以下が提出直前の残ブロッカー。
 
-| ID | Gap | Status on `0984187` | Exit criteria | Owner |
+| ID | Gap | Status on `1b2107e` | Exit criteria | Owner |
 |----|-----|---------------------|---------------|-------|
 | ~~AR-P0-LP~~ | Linked profiles A/B/C on `main` | **CLOSED** — #75/#76/#78 merge commits | — | — |
-| AR-P0-1 | **Real-device Dev Build soak**（含: 2プロフィール切替） | Open — no human checklist filled | Complete [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) on EAS Dev Build `.rn`; exercise create/switch/delete + push rebind | Human + Mac |
-| AR-P0-2 | **Push delivery (FCM on device)** | Partial — RNFirebase + expo-notifications + ownership rebind on main; **Google Services 未配置**; **device delivery unproven** | Place `.rn` Firebase files → new Dev Build → receive+tap after A→B→A switch; see [`RN_PUSH.md`](./RN_PUSH.md) | Human |
-| AR-P0-3 | **SecureStore / profile-session soak** | Open — code+CI only (#75 recovery + #76 fence) | Kill/relaunch mid-switch, overnight refresh, 401 recovery, stale_response after switch on Dev Build | Human |
-| AR-P0-4 | **Review build packet** | Open — no EAS prod / App Store from agents | Human-approved EAS build + metadata + screenshots; Bundle ID policy decided (`.rn` TestFlight vs `com.wasewase.app`) | Human |
-| AR-P0-5 | **Capacitor parallel / rollback plan** | Open as ops plan | Keep Capacitor installable; JWT/sponsor flags OFF until soak; phased release notes | Human |
-| AR-P0-6 | **Prod API / Render readiness** | HUMAN GATE — not started | Only if review binary must hit prod; else soak on local/test and defer Render | Human |
+| AR-P0-1 | **Real-device Dev Build soak**（含: 2プロフィール切替） | **PLANNED** — [`AR_P0_DEC16.md`](./AR_P0_DEC16.md) §1; device rows empty | Fill §1 checklist on EAS Dev Build `.rn` | Human + Mac |
+| AR-P0-2 | **Push delivery (FCM on device)** | **PARTIAL** — A→B→A Django + client sync CI green; **Google Services 未配置**; delivery unproven | Place `.rn` Firebase → Dev Build → §2 receive+tap | Human |
+| AR-P0-3 | **SecureStore / profile-session soak** | **PARTIAL** — fence/clear/CI green; device soak open | §3 kill/overnight/401 on Dev Build | Human |
+| AR-P0-4 | **Cap ↔ RN compatibility + review packet** | **AUDIT DONE** (compat); ASC packet still open | Bundle ID decision + screenshots + review account — §4/§6 | Human |
+| AR-P0-5 | **Bundle ID / EAS / Cap parallel / update path** | **AUDIT DONE** — live Cap kept; RN hard-coded `.rn`; prod EAS live-network OFF | Explicit A/B/C policy in [`AR_P0_DEC16.md`](./AR_P0_DEC16.md) §5 | Human |
+| AR-P0-6 | **ASC materials + prod API readiness** | **CHECKLIST READY**; content missing | Fill §6; Render only if review binary needs prod | Human |
 
 **Explicit non-goals until human approval:** production `DATABASE_URL`, Render migrate/deploy, EAS production build, App Store Connect submit.
 
@@ -46,7 +48,7 @@ Target: WaseWase 2.0 App Store Review 提出（人間ゲート）。コード統
 
 ## P0 — blocks App Store cutover（main 統合後も残る）
 
-| ID | Gap | Status on `0984187` | Exit criteria |
+| ID | Gap | Status on `1b2107e` | Exit criteria |
 |----|-----|---------------------|---------------|
 | ~~P0-1~~ | Migration land onto `main` | **CLOSED** — `0081→0086` on main | — |
 | ~~P0-LP~~ | Linked profiles Phase A/B/C | **CLOSED** — #75 JWT create/switch/delete/withdraw; #76 fence + FCM ownership; #78 add/switch/delete UI | Device profile soak → AR-P0-1/2/3 |
@@ -120,7 +122,7 @@ Do this on Mac + physical iPhone. Agents cannot check these boxes.
 
 ### A. Build & install
 
-- [ ] `main` @ `0984187`（#78 tip）
+- [ ] `main` @ `1b2107e`（AR-P0 pack tip）
 - [ ] Bundle ID `com.wasewase.app.rn`
 - [ ] Development Build installed（新規 EAS は人間が実施）
 
@@ -157,4 +159,4 @@ Same as prior: auth soak, feature smoke, push (when wired), perf — see [`IPHON
 - Capacitor session path unchanged while JWT flag off
 - Linked profiles #75/#76/#78 on `main`（SPA `/api/v1/me/linked-profiles/*` untouched）
 
-Review date: post-#78 refresh on `0984187`（2026-12-16 App Review P0 table added）.
+Review date: AR-P0 execution pack on `1b2107e` tip + [`AR_P0_DEC16.md`](./AR_P0_DEC16.md).
