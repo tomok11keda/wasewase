@@ -25,7 +25,7 @@ Cross-links: [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) · [`RN_MINIMA
 | **(b) App Store RN cutover** (`com.wasewase.app`) | **NO-GO** | No Dev Build soak attested, no push delivery, Bundle ID still `.rn`, Capacitor remains live. |
 | **(c) Continue Dev Build validation** | **GO** | Use [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md); soak against **local/test** Django only. Include linked-profile switch soak after B/C. |
 | **(d) Render production deploy + migrate** | **HUMAN GATE** | Auto-Deploy OFF; snapshot already taken. Deploy only when ops ready — **not** required to keep validating RN on local API. |
-| **(e) 2026-12-16 App Review submit** | **NO-GO (agent)** | P0 below still open; agents must not run EAS prod build / App Store submit / Render / prod DB. |
+| **(e) 2026-12-16 App Review submit** | **NO-GO** | See [`AR_REVIEW_READINESS.md`](./AR_REVIEW_READINESS.md) — Render native JWT probe failed; device soak / ASC / EAS signing open. |
 
 ---
 
