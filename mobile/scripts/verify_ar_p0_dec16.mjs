@@ -37,12 +37,22 @@ test('AR-P0 Dec16 pack covers 1–6 and human gates', () => {
   assert.match(src, /App Store Connect|ASC/);
   assert.match(src, /NO-GO/);
   assert.match(src, /GoogleService-Info\.plist/);
-  assert.match(src, /1b2107e/);
+  assert.match(src, /7ad6006|1b2107e/);
+  assert.match(src, /AR_REVIEW_DEC21|2026-12-21/);
 });
 
 test('release gap still references Dec16 AR-P0 table', () => {
   const gap = readFileSync(gapPath, 'utf8');
   assert.match(gap, /AR-P0-1/);
-  assert.match(gap, /2026-12-16/);
-  assert.match(gap, /AR_P0_DEC16|RN_DEVICE_VERIFY_ONCE/);
+  assert.match(gap, /2026-12-16|2026-12-21/);
+  assert.match(gap, /AR_P0_DEC16|RN_DEVICE_VERIFY_ONCE|AR_REVIEW_DEC21/);
+});
+
+test('Dec21 readiness pack exists', () => {
+  const dec21 = join(repo, 'docs/AR_REVIEW_DEC21.md');
+  assert.ok(existsSync(dec21), 'docs/AR_REVIEW_DEC21.md must exist');
+  const src = readFileSync(dec21, 'utf8');
+  assert.match(src, /NO-GO/);
+  assert.match(src, /ROUTE_LIVE_AUTH_REACHED|invalid_credentials/);
+  assert.match(src, /ホーム → 見つける → 時間割 → 授業 → フリマ/);
 });
