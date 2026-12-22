@@ -1,8 +1,9 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -54,10 +55,13 @@ export default function LinkedAccountCreateScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <Stack.Screen options={{ title: 'アカウントを追加' }} />
-      <View style={styles.body}>
-        <Text style={styles.h1}>アカウントを追加</Text>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.sub}>サブアカウントを作成できます</Text>
         <View style={styles.points}>
           <Text style={styles.point}>・大学メールの再認証は不要です</Text>
@@ -105,7 +109,7 @@ export default function LinkedAccountCreateScreen() {
         <Text style={styles.footnote}>
           アイコンは追加後にプロフィール設定から変更できます。
         </Text>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -113,7 +117,6 @@ export default function LinkedAccountCreateScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: brand.canvas },
   body: { padding: spacing.lg, gap: spacing.sm },
-  h1: { ...typography.section, color: brand.ink, fontWeight: '700' },
   sub: { ...typography.body, color: brand.muted, marginBottom: spacing.sm },
   points: { gap: 4, marginBottom: spacing.md },
   point: { ...typography.meta, color: brand.ink },

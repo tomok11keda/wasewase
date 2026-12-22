@@ -1,6 +1,6 @@
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { brand, radii, spacing, typography } from '@/constants/theme';
@@ -63,9 +63,11 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom']}>
-      <Stack.Screen options={{ title: '設定' }} />
-      <View style={styles.body}>
+    <SafeAreaView style={styles.safe} edges={['left', 'right', 'bottom']}>
+      <ScrollView
+        contentContainerStyle={styles.body}
+        contentInsetAdjustmentBehavior="automatic"
+      >
         {status === 'authenticated' && user ? (
           <View style={styles.account}>
             <Text style={styles.section}>アカウント</Text>
@@ -155,7 +157,7 @@ export default function SettingsScreen() {
             <Text style={styles.logoutText}>ログアウト</Text>
           </Pressable>
         ) : null}
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
