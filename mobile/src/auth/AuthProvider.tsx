@@ -18,9 +18,10 @@ import { createAuthGate, commitProfileTransition } from '@/src/auth/profileTrans
 import type { AuthStatus, MePayload, ProfileAction } from '@/src/auth/types';
 import {
   clearPushOwnershipState,
+  ensurePushUnregister,
   syncPushOwnershipForUser,
 } from '@/src/push/pushOwnership';
-import { ensurePushUnregister } from '@/src/push/pushRegistration';
+import { getLastRegisteredPushToken, loadPersistedRegisteredToken } from '@/src/push/pushRegistration';
 
 type AuthContextValue = {
   status: AuthStatus;
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const restore = useCallback(() => authGate.current.run(async () => {
+    clearPushOwnershipState();
     setStatus('bootstrapping');
     setErrorMessage(null);
     try {
@@ -61,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const profile = await authApi.fetchMe();
         setMe(profile);
         setStatus('authenticated');
-        void syncPushOwnershipForUser(profile.user?.id ?? null);
+        if (profile.user?.id != null) void syncPushOwnershipForUser(profile.user.id);
         return;
       } catch (err) {
         if (err instanceof ApiClientError && err.status === 401) {
@@ -75,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setMemoryAccessToken(pair.access_token);
             setMe(pair.me);
             setStatus('authenticated');
-            void syncPushOwnershipForUser(pair.me.user?.id ?? null);
+            if (pair.me.user?.id != null) void syncPushOwnershipForUser(pair.me.user.id);
             return;
           } catch {
             await clearTokens();
@@ -119,7 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMemoryAccessToken(pair.access_token);
       setMe(pair.me);
       setStatus('authenticated');
-      void syncPushOwnershipForUser(pair.me.user?.id ?? null);
+      if (pair.me.user?.id != null) void syncPushOwnershipForUser(pair.me.user.id);
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.code === 'email_verification_required') {
@@ -193,22 +195,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setErrorMessage(null);
     // Cancel in-flight work for the outgoing profile before mutating identity.
     bumpRequestFence();
+    const deviceToken = getLastRegisteredPushToken();
+    clearPushOwnershipState();
+    let failedClosed = false;
     const signedOut = () => {
+      failedClosed = true;
       bumpRequestFence();
       setMemoryAccessToken(null);
       setMe(null);
       setStatus('unauthenticated');
       queryClient.clear();
-      void syncPushOwnershipForUser(null);
+      clearPushOwnershipState();
     };
     try {
       // Resolve an expired access token before capturing the rotating refresh.
       await authApi.fetchMe();
       const previous = await loadTokens();
       if (!previous) throw new Error('再ログインしてください。');
+      const pushToken = deviceToken ?? await loadPersistedRegisteredToken();
       await commitProfileTransition({
         previous, begin: beginTokenTransition,
-        request: () => authApi.transitionProfile(action, previous.refreshToken),
+        request: () => authApi.transitionProfile(action, previous.refreshToken, pushToken),
         save: saveTokens, clear: clearTokens, signedOut,
         publish: result => {
           // Fence again so responses started under the old Bearer cannot apply.
@@ -218,17 +225,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setMemoryAccessToken(result.access_token);
             setMe(result.me);
             setStatus('authenticated');
-            void syncPushOwnershipForUser(result.me.user?.id ?? null);
+            if (result.me.user?.id != null) void syncPushOwnershipForUser(result.me.user.id);
           } else signedOut();
         },
       });
     } catch (error) {
+      if (!failedClosed && me?.user?.id != null) void syncPushOwnershipForUser(me.user.id);
       setErrorMessage(error instanceof Error ? error.message : 'プロフィールの変更に失敗しました。');
       throw error;
     } finally {
       setProfileBusy(false);
     }
-  }), []);
+  }), [me]);
 
   const clearError = useCallback(() => setErrorMessage(null), []);
 

@@ -2760,6 +2760,7 @@ def pwa_service_worker(request):
 
 @login_required
 @require_http_methods(["POST", "DELETE"])
+@transaction.atomic
 def register_push_token(request):
     """FCM 登録トークンを保存・更新 / 解除する。
 
@@ -2780,6 +2781,19 @@ def register_push_token(request):
         return JsonResponse({"error": "token_required"}, status=400)
 
     from .push_services import register_device_token, unregister_device_token
+
+    # Serialize delayed native writes with profile transitions. Cookie callers
+    # and previously issued access tokens without a family claim stay compatible.
+    family = getattr(request, "native_session_family", None)
+    if family and getattr(request, "native_jwt_authenticated", False):
+        from .models import NativeRefreshToken
+
+        active = NativeRefreshToken.objects.select_for_update().filter(
+            user=request.user, family_id=family, revoked_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        ).first()
+        if active is None:
+            return JsonResponse({"error": "stale_push_session"}, status=409)
 
     if request.method == "DELETE" or payload.get("unregister"):
         removed = unregister_device_token(request.user, token)

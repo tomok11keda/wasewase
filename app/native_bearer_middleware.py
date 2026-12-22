@@ -85,6 +85,7 @@ class NativeBearerCsrfExemptMiddleware:
             )
 
         request.csrf_processing_done = True
+        request.native_session_family = _payload.get("sid")
         request._native_bearer_prechecked = jwt_user  # type: ignore[attr-defined]
         return self.get_response(request)
 
@@ -131,6 +132,7 @@ class NativeBearerAuthenticationMiddleware:
                 status=401,
             )
 
+        request.native_session_family = _payload.get("sid")
         request.user = jwt_user
         request.native_jwt_authenticated = True
         return self.get_response(request)

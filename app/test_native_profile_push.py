@@ -77,3 +77,59 @@ class NativeProfilePushOwnershipTests(TestCase):
         row = DevicePushToken.objects.get(token=self.fcm)
         self.assertEqual(row.user_id, self.a.pk)
         self.assertEqual(DevicePushToken.objects.filter(token=self.fcm).count(), 1)
+
+    def test_transfer_without_followup_post_and_reject_delayed_old_session(self):
+        self.assertEqual(self._register(self.pair).status_code, 200)
+        other = DevicePushToken.objects.create(
+            user=self.a, token='other-installation-aaaaaaaaaaaa', platform='ios',
+        )
+        switched = self.client.post(
+            '/api/v1/native/auth/switch-profile/',
+            data=json.dumps({'refresh_token': self.pair.refresh_token,
+                             'user_id': self.b.pk, 'push_token': self.fcm}),
+            content_type='application/json', **self._auth(self.pair),
+        )
+        self.assertEqual(switched.status_code, 200)
+        self.assertEqual(DevicePushToken.objects.get(token=self.fcm).user_id, self.b.pk)
+        other.refresh_from_db()
+        self.assertEqual(other.user_id, self.a.pk)
+        self.assertEqual(self._register(self.pair).status_code, 409)
+        self.assertEqual(DevicePushToken.objects.get(token=self.fcm).user_id, self.b.pk)
+        back = self.client.post(
+            '/api/v1/native/auth/switch-profile/',
+            data=json.dumps({'refresh_token': switched.json()['refresh_token'],
+                             'user_id': self.a.pk, 'push_token': self.fcm}),
+            content_type='application/json',
+            HTTP_AUTHORIZATION='Bearer ' + switched.json()['access_token'],
+        )
+        self.assertEqual(back.status_code, 200)
+        self.assertEqual(DevicePushToken.objects.get(token=self.fcm).user_id, self.a.pk)
+        self.assertEqual(DevicePushToken.objects.count(), 2)
+
+    def test_rejected_switch_does_not_move_device(self):
+        self.assertEqual(self._register(self.pair).status_code, 200)
+        response = self.client.post(
+            '/api/v1/native/auth/switch-profile/',
+            data=json.dumps({'refresh_token': 'invalid', 'user_id': self.b.pk,
+                             'push_token': self.fcm}),
+            content_type='application/json', **self._auth(self.pair),
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(DevicePushToken.objects.get(token=self.fcm).user_id, self.a.pk)
+
+    def test_non_owner_cannot_transfer_someone_elses_token(self):
+        outsider = User.objects.create_user(
+            email='unrelated@waseda.jp', username='unrelated', is_active=True,
+        )
+        device = DevicePushToken.objects.create(
+            user=outsider, token=self.fcm, platform='ios',
+        )
+        response = self.client.post(
+            '/api/v1/native/auth/switch-profile/',
+            data=json.dumps({'refresh_token': self.pair.refresh_token,
+                             'user_id': self.b.pk, 'push_token': self.fcm}),
+            content_type='application/json', **self._auth(self.pair),
+        )
+        self.assertEqual(response.status_code, 200)
+        device.refresh_from_db()
+        self.assertEqual(device.user_id, outsider.pk)

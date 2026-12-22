@@ -126,20 +126,10 @@ def register_device_token(
 
     platform = normalize_platform(platform)
     now = timezone.now()
-    existing = DevicePushToken.objects.filter(token=token).first()
-    if existing:
-        existing.user = user
-        existing.platform = platform
-        existing.updated_at = now
-        existing.save(update_fields=["user", "platform", "updated_at"])
-        return existing
-
-    return DevicePushToken.objects.create(
-        user=user,
-        token=token,
-        platform=platform,
-        updated_at=now,
+    device, _ = DevicePushToken.objects.update_or_create(
+        token=token, defaults={"user": user, "platform": platform, "updated_at": now}
     )
+    return device
 
 
 def unregister_device_token(

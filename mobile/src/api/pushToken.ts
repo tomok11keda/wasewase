@@ -14,7 +14,8 @@ function useMock(): boolean {
 
 export async function registerPushToken(
   token: string,
-  platform: 'ios' | 'android' = 'ios'
+  platform: 'ios' | 'android' = 'ios',
+  signal?: AbortSignal,
 ): Promise<{ ok: boolean; platform: string }> {
   if (useMock()) {
     MOCK_TOKENS.add(token);
@@ -24,6 +25,7 @@ export async function registerPushToken(
     method: 'POST',
     path: '/api/push-token/',
     body: { token, platform },
+    signal,
   });
 }
 

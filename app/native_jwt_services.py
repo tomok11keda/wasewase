@@ -59,11 +59,12 @@ def hash_refresh_secret(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def issue_access_token(user) -> str:
+def issue_access_token(user, *, family_id=None) -> str:
     now = timezone.now()
     payload = {
         "sub": str(user.pk),
         "typ": ACCESS_TYP,
+        **({"sid": str(family_id)} if family_id else {}),
         "jti": str(uuid.uuid4()),
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=access_ttl_seconds())).timestamp()),
@@ -167,7 +168,7 @@ def issue_token_pair(
         device_label=(device_label or "")[:64],
     )
     return TokenPair(
-        access_token=issue_access_token(user),
+        access_token=issue_access_token(user, family_id=family),
         refresh_token=raw_refresh,
         access_expires_in=access_ttl_seconds(),
         refresh_expires_at=expires_at,
