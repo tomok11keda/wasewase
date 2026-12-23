@@ -45,7 +45,9 @@
     },
     "production": {
       "distribution": "store",
-      "autoIncrement": "buildNumber",
+      "ios": {
+        "autoIncrement": false
+      },
       "env": {
         "WASE_RELEASE_VARIANT": "production",
         "EXPO_PUBLIC_CHANNEL": "production",
