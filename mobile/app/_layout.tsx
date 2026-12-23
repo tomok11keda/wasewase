@@ -80,7 +80,13 @@ function RootLayoutNav() {
           />
           <Stack.Screen
             name="settings/index"
-            options={{ title: '設定', presentation: 'card' }}
+            options={{
+              title: '設定',
+              presentation: 'card',
+              headerShown: true,
+              headerTransparent: false,
+              headerLargeTitleEnabled: false,
+            }}
           />
           <Stack.Screen
             name="settings/profile"
@@ -88,7 +94,13 @@ function RootLayoutNav() {
           />
           <Stack.Screen
             name="settings/linked-account"
-            options={{ title: 'アカウントを追加', presentation: 'card' }}
+            options={{
+              title: 'アカウントを追加',
+              presentation: 'card',
+              headerShown: true,
+              headerTransparent: false,
+              headerLargeTitleEnabled: false,
+            }}
           />
           <Stack.Screen
             name="settings/bookmarks"
