@@ -37,7 +37,7 @@ test('push ownership forces rebind when user id changes', async () => {
       __resetPushRegistrationStateForTests: () => {},
     },
   };
-  const ownership = load('src/push/pushOwnership.ts', deps);
+  const ownership = load('src/push/pushOwnership.ts', deps, { AbortController, setTimeout, clearTimeout });
   ownership.__resetPushOwnershipForTests();
   const a = await ownership.syncPushOwnershipForUser(1);
   assert.equal(a.status, 'bound');
@@ -80,4 +80,147 @@ test('AuthProvider changeProfile bumps fence and syncs push ownership', () => {
   assert.match(src, /bumpRequestFence/);
   assert.match(src, /syncPushOwnershipForUser/);
   assert.match(src, /queryClient\.clear/);
+});
+
+function pushHarness() {
+  const calls = [];
+  const timers = new Map();
+  let owner = null;
+  let fail = false;
+  let release;
+  let barrier;
+  const pause = () => { barrier = new Promise(resolve => { release = resolve; }); };
+  const deps = {
+    getLastRegisteredPushToken: () => owner ? 'same-device' : null,
+    invalidatePushRegistrationCache() {},
+    async ensurePushRegistration({ userId } = {}) {
+      calls.push(['POST', userId]);
+      if (barrier) await barrier;
+      if (fail) throw new Error('offline');
+      owner = userId;
+      return { status: 'registered', token: 'same-device' };
+    },
+    async ensurePushUnregister() {
+      calls.push(['DELETE']);
+      if (barrier) await barrier;
+      owner = null;
+      return { status: 'unregistered' };
+    },
+  };
+  const api = load('src/push/pushOwnership.ts', { '@/src/push/pushRegistration': deps }, {
+    AbortController,
+    setTimeout: (fn, ms) => { timers.set(fn, ms); return fn; },
+    clearTimeout: fn => timers.delete(fn),
+  });
+  return { api, calls, timers, pause, resume: () => release(), owner: () => owner,
+    offline: value => { fail = value; } };
+}
+
+test('restore during delayed DELETE re-registers instead of sharing the DELETE result', async () => {
+  const h = pushHarness();
+  h.pause();
+  const deleting = h.api.syncPushOwnershipForUser(null);
+  await new Promise(setImmediate);
+  const restoring = h.api.syncPushOwnershipForUser(8);
+  h.resume();
+  await deleting;
+  assert.equal((await restoring).status, 'bound');
+  assert.deepEqual(h.calls, [['DELETE'], ['POST', 8]]);
+  assert.equal(h.owner(), 8);
+});
+
+test('delayed A, rapid B→A→B and duplicate effects finish on B', async () => {
+  const h = pushHarness();
+  h.pause();
+  const sync = h.api.syncPushOwnershipForUser;
+  const first = sync(1);
+  await new Promise(setImmediate);
+  const burst = [sync(8), sync(1), sync(8), sync(8)];
+  assert.equal(h.calls.length, 1);
+  h.resume();
+  await Promise.all([first, ...burst]);
+  assert.deepEqual(h.calls, [['POST', 1], ['POST', 8]]);
+  assert.equal(h.owner(), 8);
+  assert.equal(h.api.getLastBoundPushUserId(), 8);
+});
+
+test('network failure retries current owner; stale retry cannot rebind after logout', async () => {
+  const h = pushHarness();
+  h.offline(true);
+  assert.equal((await h.api.syncPushOwnershipForUser(8)).status, 'error');
+  const [retry] = h.timers.keys();
+  assert.equal(h.timers.get(retry), 1000);
+  h.offline(false);
+  retry();
+  await new Promise(setImmediate);
+  assert.equal(h.owner(), 8);
+  await h.api.ensurePushUnregister();
+  retry();
+  await new Promise(setImmediate);
+  assert.equal(h.owner(), null);
+  assert.equal(h.calls.length, 3);
+});
+
+test('restart rebinds once, rotation rechecks, logout suppresses background callbacks', async () => {
+  const h = pushHarness();
+  assert.equal(h.api.recheckPushOwnership(), undefined);
+  await Promise.all([h.api.syncPushOwnershipForUser(8), h.api.syncPushOwnershipForUser(8)]);
+  await h.api.recheckPushOwnership();
+  assert.deepEqual(h.calls, [['POST', 8], ['POST', 8]]);
+  await h.api.ensurePushUnregister();
+  assert.equal(h.api.recheckPushOwnership(), undefined);
+  assert.equal(h.owner(), null);
+});
+
+test('hung native acquisition times out and releases queue for new owner', async () => {
+  const h = pushHarness();
+  h.pause();
+  const first = h.api.syncPushOwnershipForUser(8);
+  await new Promise(setImmediate);
+  const [timeout] = h.timers.keys();
+  timeout();
+  assert.equal((await first).status, 'error');
+  h.resume();
+  await h.api.syncPushOwnershipForUser(1);
+  assert.equal(h.owner(), 1);
+  assert.equal(h.timers.size, 0);
+});
+
+test('bootstrap does not DELETE during restore, offline, or sign-out; follows user id', () => {
+  let auth;
+  const requests = [];
+  const bootstrap = load('src/push/PushNotificationBootstrap.tsx', {
+    'expo-router': { router: {} },
+    react: { useEffect: fn => fn(), useRef: current => ({ current }) },
+    'react-native': {
+      Platform: { OS: 'web' }, // skip the native tap listener
+      AppState: { addEventListener: () => ({ remove() {} }) },
+    },
+    '@/src/auth/AuthProvider': { useAuth: () => auth },
+    '@/src/push/notificationRouting': {},
+    '@/src/push/pushRegistration': {},
+    '@/src/push/pushOwnership': { syncPushOwnershipForUser: id => requests.push(id) },
+  });
+  for (const [status, id] of [
+    ['bootstrapping', null], ['authenticated', 8], ['offline', 8],
+    ['authenticated', 1], ['unauthenticated', null],
+  ]) {
+    auth = { status, me: id ? { user: { id } } : null };
+    bootstrap.PushNotificationBootstrap();
+  }
+  assert.deepEqual(requests, [8, 1]);
+});
+
+test('logout cancels a stalled registration without waiting for its deadline', async () => {
+  const h = pushHarness();
+  h.pause();
+  const old = h.api.syncPushOwnershipForUser(8);
+  await new Promise(setImmediate);
+  const logout = h.api.ensurePushUnregister();
+  await new Promise(setImmediate);
+  assert.deepEqual(h.calls, [['POST', 8], ['DELETE']]);
+  h.resume();
+  await Promise.all([old, logout]);
+  assert.equal(h.api.getLastBoundPushUserId(), null);
+  assert.equal(h.timers.size, 0);
 });

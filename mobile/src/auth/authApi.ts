@@ -144,7 +144,7 @@ export async function switchLinkedProfile(input: {
 }
 
 export async function transitionProfile(
-  action: ProfileAction, refreshToken: string
+  action: ProfileAction, refreshToken: string, pushToken?: string | null
 ): Promise<ProfileTransitionResponse> {
   const path = action.type === 'switch'
     ? '/api/v1/native/auth/switch-profile/'
@@ -153,6 +153,7 @@ export async function transitionProfile(
     method: 'POST', path,
     body: {
       refresh_token: refreshToken,
+      ...(pushToken ? { push_token: pushToken } : {}),
       ...(action.type === 'create'
         ? { username: action.username, display_name: action.displayName }
         : { user_id: action.userId }),
