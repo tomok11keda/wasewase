@@ -93,7 +93,6 @@ test('app.config and eas.json wire both variants', () => {
   assert.equal(eas.build.development.env.WASE_RELEASE_VARIANT, 'development');
   assert.equal(eas.build.production.env.WASE_RELEASE_VARIANT, 'production');
   assert.equal(eas.build.production.distribution, 'store');
-  assert.equal(eas.build.production.autoIncrement, 'buildNumber');
   assert.equal(eas.build.production.env.EXPO_PUBLIC_ALLOW_LIVE_NETWORK, 'true');
   assert.equal(
     eas.build.production.env.EXPO_PUBLIC_PRODUCTION_API_BASE_URL,
@@ -101,6 +100,16 @@ test('app.config and eas.json wire both variants', () => {
   );
   assert.equal(eas.build.development.developmentClient, true);
   assert.equal(eas.build.production.developmentClient, undefined);
+});
+
+test('production iOS keeps manual numbering for dynamic app.config.ts', () => {
+  const { cli, build } = JSON.parse(read('eas.json'));
+  assert.equal(cli.appVersionSource, 'local');
+  assert.equal(build.production.autoIncrement, undefined);
+  assert.equal(build.production.ios?.autoIncrement, false);
+  assert.equal(build.production.env.EAS_BUILD_NUMBER, undefined);
+  assert.equal(build.production.ios?.env?.EAS_BUILD_NUMBER, undefined);
+  assert.match(read('app.config.ts'), /buildNumber:\s*process\.env\.EAS_BUILD_NUMBER\s*\|\|/);
 });
 
 test('present.cjs resolves production paths under production/', () => {
