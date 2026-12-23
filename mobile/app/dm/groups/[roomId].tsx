@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, Stack, router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -26,6 +26,8 @@ import { queryKeys } from '@/src/api/queryKeys';
 import { useAuth } from '@/src/auth/AuthProvider';
 import { StackScreen, useStackKeyboardOffset } from '@/src/ui/StackScreen';
 
+const EMPTY_MESSAGES: readonly ChatMessage[] = [];
+
 type GroupRoomCache = {
   room: GroupRoomDetail;
   messages: ChatMessage[];
@@ -39,25 +41,25 @@ function messageKey(m: ChatMessage): string {
 }
 
 export default function GroupRoomScreen() {
-  const keyboardOffset = useStackKeyboardOffset();
   const rawId = useLocalSearchParams<{ roomId: string }>().roomId;
   const roomId = Number(rawId);
+  const { me } = useAuth();
+  const userId = me?.user?.id ?? null;
+  // Reset drafts and pending sends before the first paint of another profile or room.
+  return <RoomContent key={`${userId}:${roomId}`} roomId={roomId} />;
+}
+
+function RoomContent({ roomId }: { roomId: number }) {
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
+  const keyboardOffset = useStackKeyboardOffset();
   const queryClient = useQueryClient();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const [draft, setDraft] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // Extras are pending or failed only. Send success removes its own temp key.
   const [localExtras, setLocalExtras] = useState<ChatMessage[]>([]);
   const [inviteError, setInviteError] = useState<string | null>(null);
-
-  // Profile switch: drop optimistic/local composer state for the previous user.
-  useEffect(() => {
-    setDraft('');
-    setLocalExtras([]);
-    setLoadingOlder(false);
-    setInviteError(null);
-  }, [userId]);
 
   const roomQuery = useQuery({
     queryKey: queryKeys.dmGroupRoom(roomId, userId),
@@ -77,7 +79,11 @@ export default function GroupRoomScreen() {
   });
 
   const roomName = roomQuery.data?.room.name || 'グループ';
-  const serverMessages = roomQuery.data?.messages ?? [];
+  const screenOptions = useMemo(
+    () => ({ title: roomName, headerBackTitle: '戻る' }),
+    [roomName]
+  );
+  const serverMessages = roomQuery.data?.messages ?? EMPTY_MESSAGES;
   const membership = roomQuery.data?.room.membership_status;
   const canSend = roomQuery.data?.room.can_send === true;
 
@@ -96,12 +102,6 @@ export default function GroupRoomScreen() {
       return b.id - a.id;
     });
   }, [serverMessages, localExtras]);
-
-  useEffect(() => {
-    setLocalExtras((prev) =>
-      prev.filter((m) => m._failed || m._pending)
-    );
-  }, [serverMessages]);
 
   const invalidateInbox = useCallback(() => {
     void queryClient.invalidateQueries({
@@ -337,7 +337,6 @@ export default function GroupRoomScreen() {
   if (status !== 'authenticated') {
     return (
       <StackScreen>
-        <Stack.Screen options={{ title: 'グループ' }} />
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>ログインが必要です</Text>
         </View>
@@ -350,12 +349,7 @@ export default function GroupRoomScreen() {
 
   return (
     <StackScreen>
-      <Stack.Screen
-        options={{
-          title: roomName,
-          headerBackTitle: '戻る',
-        }}
-      />
+      <Stack.Screen options={screenOptions} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

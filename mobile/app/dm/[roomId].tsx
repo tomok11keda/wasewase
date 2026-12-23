@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, Stack } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -21,6 +21,8 @@ import { useAuth } from '@/src/auth/AuthProvider';
 import { routeParamId } from '@/src/ui/routeParams';
 import { StackScreen, useStackKeyboardOffset } from '@/src/ui/StackScreen';
 
+const EMPTY_MESSAGES: readonly ChatMessage[] = [];
+
 type RoomCache = {
   room: Awaited<ReturnType<typeof fetchDmRoom>>['room'];
   messages: ChatMessage[];
@@ -35,20 +37,21 @@ function messageKey(m: ChatMessage): string {
 
 export default function DmRoomScreen() {
   const roomId = routeParamId(useLocalSearchParams<{ roomId: string }>().roomId);
+  const { me } = useAuth();
+  const userId = me?.user?.id ?? null;
+  // Reset drafts and pending sends before the first paint of another profile or room.
+  return <RoomContent key={`${userId}:${roomId}`} roomId={roomId} />;
+}
+
+function RoomContent({ roomId }: { roomId: number }) {
   const { me, status } = useAuth();
   const userId = me?.user?.id ?? null;
   const queryClient = useQueryClient();
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const [draft, setDraft] = useState('');
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // Extras are pending or failed only. Send success removes its own temp key.
   const [localExtras, setLocalExtras] = useState<ChatMessage[]>([]);
-
-  // Profile switch: drop optimistic/local composer state for the previous user.
-  useEffect(() => {
-    setDraft('');
-    setLocalExtras([]);
-    setLoadingOlder(false);
-  }, [userId]);
 
   const keyboardOffset = useStackKeyboardOffset();
 
@@ -74,7 +77,8 @@ export default function DmRoomScreen() {
   const partnerName =
     roomQuery.data?.room.partner?.display_name || 'メッセージ';
 
-  const serverMessages = roomQuery.data?.messages ?? [];
+  const screenOptions = useMemo(() => ({ title: partnerName }), [partnerName]);
+  const serverMessages = roomQuery.data?.messages ?? EMPTY_MESSAGES;
 
   const messages = useMemo(() => {
     const byKey = new Map<string, ChatMessage>();
@@ -92,13 +96,6 @@ export default function DmRoomScreen() {
       return b.id - a.id;
     });
   }, [serverMessages, localExtras]);
-
-  useEffect(() => {
-    // Clear optimistic leftovers after room refetch that includes reconciled ids.
-    setLocalExtras((prev) =>
-      prev.filter((m) => m._failed || m._pending)
-    );
-  }, [serverMessages]);
 
   const loadOlder = useCallback(async () => {
     if (!roomQuery.data?.has_more || loadingOlder) return;
@@ -285,7 +282,7 @@ export default function DmRoomScreen() {
 
   return (
     <StackScreen>
-      <Stack.Screen options={{ title: partnerName }} />
+      <Stack.Screen options={screenOptions} />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}

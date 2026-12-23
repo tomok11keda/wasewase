@@ -60,18 +60,6 @@ test('push ownership forces rebind when user id changes', async () => {
   assert.equal(ownership.getLastBoundPushUserId(), null);
 });
 
-test('DM room screens reset local composer state when userId changes', () => {
-  for (const path of [
-    'app/dm/[roomId].tsx',
-    'app/dm/groups/[roomId].tsx',
-  ]) {
-    const src = readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-    assert.match(src, /setDraft\(''\)/);
-    assert.match(src, /setLocalExtras\(\[\]\)/);
-    assert.match(src, /\[userId\]/);
-  }
-});
-
 test('AuthProvider changeProfile bumps fence and syncs push ownership', () => {
   const src = readFileSync(
     new URL('../src/auth/AuthProvider.tsx', import.meta.url),

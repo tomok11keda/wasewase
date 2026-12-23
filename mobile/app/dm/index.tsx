@@ -361,21 +361,7 @@ export default function DmInboxScreen() {
 
   return (
     <StackScreen>
-      <Stack.Screen
-        options={{
-          title: 'メッセージ',
-          headerRight: () => (
-            <Pressable
-              onPress={() => router.push('/dm/groups/new')}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="グループ作成"
-            >
-              <Text style={styles.headerAction}>グループ</Text>
-            </Pressable>
-          ),
-        }}
-      />
+      <Stack.Screen options={inboxOptions} />
       <View style={styles.tabs}>
         {SEGMENTS.map((t) => {
           const active = segment === t.key;
@@ -536,3 +522,18 @@ const styles = StyleSheet.create({
   },
   retryText: { color: '#fff', fontWeight: '700' },
 });
+
+// Expo Router applies options in a layout effect. Keep this reference stable.
+const inboxOptions = {
+  title: 'メッセージ',
+  headerRight: () => (
+    <Pressable
+      onPress={() => router.push('/dm/groups/new')}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel="グループ作成"
+    >
+      <Text style={styles.headerAction}>グループ</Text>
+    </Pressable>
+  ),
+};
