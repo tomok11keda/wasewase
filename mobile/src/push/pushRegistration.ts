@@ -36,7 +36,7 @@ export type PushRegistrationResult =
   | { status: 'error'; message: string };
 
 let lastToken: string | null = null;
-let registerInFlight: Promise<PushRegistrationResult> | null = null;
+let registeredUserId: number | null = null;
 let tokenListenerAttached = false;
 
 export function getLastRegisteredPushToken(): string | null {
@@ -51,7 +51,7 @@ async function persistRegisteredToken(token: string): Promise<void> {
   }
 }
 
-async function loadPersistedRegisteredToken(): Promise<string | null> {
+export async function loadPersistedRegisteredToken(): Promise<string | null> {
   try {
     const raw = (await secureGet(SecureKeys.pushFcmToken))?.trim() || '';
     if (raw && isRegisterableFcmToken(raw)) return raw;
@@ -121,12 +121,17 @@ async function requestPermissionIfNeeded(
   return next.status === 'denied' ? 'denied' : 'undetermined';
 }
 
-async function postToken(token: string): Promise<PushRegistrationResult> {
-  if (lastToken === token) {
+type Registration = { userId: number; signal: AbortSignal; current: () => boolean };
+
+async function postToken(token: string, job: Registration): Promise<PushRegistrationResult> {
+  if (!job.current() || job.signal.aborted) return { status: 'skipped', reason: 'superseded' };
+  if (registeredUserId === job.userId && lastToken === token) {
     return { status: 'registered', token };
   }
   try {
-    await registerPushToken(token, platformForApi());
+    await registerPushToken(token, platformForApi(), job.signal);
+    if (!job.current() || job.signal.aborted) return { status: 'skipped', reason: 'superseded' };
+    registeredUserId = job.userId;
     lastToken = token;
     await persistRegisteredToken(token);
     return { status: 'registered', token };
@@ -154,50 +159,36 @@ async function postToken(token: string): Promise<PushRegistrationResult> {
  * After login / session restore: ask permission once, fetch FCM token,
  * register with Django.
  */
-export async function ensurePushRegistration(): Promise<PushRegistrationResult> {
-  if (registerInFlight) return registerInFlight;
-  registerInFlight = (async () => {
-    if (Platform.OS === 'web') {
-      return { status: 'skipped', reason: 'web' };
-    }
-    if (apiConfig.useNativeAuthMock) {
-      return { status: 'skipped', reason: 'auth_mock' };
-    }
-    if (!apiConfig.allowLiveNetwork) {
-      return { status: 'skipped', reason: 'live_network_off' };
-    }
-
-    const Notifications = await loadNotifications();
-    if (!Notifications) {
-      return {
-        status: 'unavailable',
-        reason: 'expo-notifications_unavailable',
-      };
-    }
-
-    await ensureAndroidChannel(Notifications);
-    const permission = await requestPermissionIfNeeded(Notifications);
-    if (permission === 'denied') {
-      return { status: 'skipped', reason: 'permission_denied' };
-    }
-    if (permission !== 'granted') {
-      return { status: 'skipped', reason: 'permission_undetermined' };
-    }
-
-    const resolved = await resolveFcmRegistrationToken();
-    if (!resolved.ok) {
-      return { status: 'skipped', reason: resolved.reason };
-    }
-
-    attachTokenRefreshListener();
-    return postToken(resolved.token);
-  })();
-
-  try {
-    return await registerInFlight;
-  } finally {
-    registerInFlight = null;
+export async function ensurePushRegistration(job: Registration): Promise<PushRegistrationResult> {
+  if (Platform.OS === 'web') {
+    return { status: 'skipped', reason: 'web' };
   }
+  if (apiConfig.useNativeAuthMock) {
+    return { status: 'skipped', reason: 'auth_mock' };
+  }
+  if (!apiConfig.allowLiveNetwork) {
+    return { status: 'skipped', reason: 'live_network_off' };
+  }
+  const Notifications = await loadNotifications();
+  if (!Notifications) {
+    return {
+      status: 'unavailable',
+      reason: 'expo-notifications_unavailable',
+    };
+  }
+  await ensureAndroidChannel(Notifications);
+  const permission = await requestPermissionIfNeeded(Notifications);
+  if (permission === 'denied') {
+    return { status: 'skipped', reason: 'permission_denied' };
+  }
+  if (permission !== 'granted') {
+    return { status: 'skipped', reason: 'permission_undetermined' };
+  }
+  const resolved = await resolveFcmRegistrationToken();
+  if (!resolved.ok) {
+    return { status: 'skipped', reason: resolved.reason };
+  }
+  return postToken(resolved.token, job);
 }
 
 /**
@@ -208,11 +199,12 @@ export async function ensurePushRegistration(): Promise<PushRegistrationResult> 
  */
 export async function ensurePushUnregister(options?: {
   signal?: AbortSignal;
+  token?: string | null;
 }): Promise<PushRegistrationResult> {
   if (options?.signal?.aborted) {
     return { status: 'error', message: 'aborted' };
   }
-  let token = lastToken;
+  let token = options?.token ?? lastToken;
   if (!token) {
     token = await loadPersistedRegisteredToken();
   }
@@ -251,14 +243,14 @@ export async function ensurePushUnregister(options?: {
 /**
  * Re-register when FCM / device push tokens rotate.
  */
-export function attachTokenRefreshListener(): void {
+export function attachTokenRefreshListener(onRefresh: () => void): void {
   if (tokenListenerAttached || Platform.OS === 'web') return;
   tokenListenerAttached = true;
   void (async () => {
     const onToken = (raw: string) => {
       if (!isRegisterableFcmToken(raw)) return;
       if (!apiConfig.useNativeAuthMock && apiConfig.allowLiveNetwork) {
-        void postToken(raw);
+        onRefresh();
       }
     };
 
@@ -275,7 +267,7 @@ export function attachTokenRefreshListener(): void {
             : '';
       onToken(raw);
     });
-  })();
+  })().catch(() => { tokenListenerAttached = false; });
 }
 
 /**
@@ -285,7 +277,7 @@ export function attachTokenRefreshListener(): void {
  */
 export function invalidatePushRegistrationCache(): void {
   lastToken = null;
-  registerInFlight = null;
+  registeredUserId = null;
 }
 
 /** Test helper — reset module state between node:test cases if needed. */

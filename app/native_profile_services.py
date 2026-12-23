@@ -8,7 +8,7 @@ from .account_identity_services import (
     AccountIdentityError, create_linked_profile, delete_current_linked_profile,
     delete_entire_identity, ensure_identity, linked_users, same_person,
 )
-from .models import AccountIdentity, NativeRefreshToken, User
+from .models import AccountIdentity, DevicePushToken, NativeRefreshToken, User
 from .native_auth_api_services import _pair_payload, feature_disabled_payload, serialize_me_for_user
 from .native_jwt_services import (
     extract_bearer, hash_refresh_secret, issue_token_pair, native_jwt_enabled,
@@ -94,6 +94,13 @@ def transition_profile(request, data, *, action):
                 raise AccountIdentityError("invalid_action")
             if target is None:
                 return {"ok": True, "deleted": True, "me": {"authenticated": False, "user": None}}, 200
+            # Transfer only this device, never the actor's other installations.
+            # The normal authenticated POST still repairs missing registrations.
+            device = data.get("push_token")
+            if action in ("create", "switch") and isinstance(device, str) and device:
+                DevicePushToken.objects.filter(user=actor, token=device).update(
+                    user=target, updated_at=timezone.now(),
+                )
             pair = issue_token_pair(target, user_agent=request.META.get("HTTP_USER_AGENT", "")[:256])
             payload = _pair_payload(pair, serialize_me_for_user(target))
             if action == "switch":

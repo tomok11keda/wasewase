@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { useAuth } from '@/src/auth/AuthProvider';
 import { hrefFromNotificationData } from '@/src/push/notificationRouting';
-import { syncPushOwnershipForUser } from '@/src/push/pushOwnership';
+import { recheckPushOwnership, syncPushOwnershipForUser } from '@/src/push/pushOwnership';
 import { attachTokenRefreshListener } from '@/src/push/pushRegistration';
 
 function openFromData(data: Record<string, unknown> | undefined) {
@@ -66,7 +66,7 @@ export function PushNotificationBootstrap() {
         }
       }
 
-      attachTokenRefreshListener();
+      attachTokenRefreshListener(recheckPushOwnership);
     })();
 
     return () => {
@@ -76,8 +76,14 @@ export function PushNotificationBootstrap() {
   }, []);
 
   useEffect(() => {
+    // Bootstrapping, offline and error states are not a logout.
+    if (status !== 'authenticated' || userId == null) return;
     void syncPushOwnershipForUser(userId);
-  }, [userId]);
+    const listener = AppState.addEventListener('change', state => {
+      if (state === 'active') void recheckPushOwnership();
+    });
+    return () => listener.remove();
+  }, [status, userId]);
 
   return null;
 }
