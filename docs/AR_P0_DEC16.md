@@ -1,24 +1,26 @@
-# 2026-12-16 App Review — AR-P0 execution pack
+# App Review — AR-P0 execution pack
 
-Accuracy: **`main` @ `1b2107e`**（#75/#76/#78/#79）。  
-Agents do **not** run EAS prod, App Store Connect submit, Render, or prod DB.
+Accuracy: **`main` @ `7ad6006`**（#75–#83 tip; was `1b2107e` at first pack）.  
+**Calendar:** original 2026-12-16 target missed; freeze continues; see [`AR_REVIEW_DEC21.md`](./AR_REVIEW_DEC21.md).  
+Agents do **not** run EAS prod, App Store Connect submit, Render env changes, or prod DB without approval.
 
-Cross-links: [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md) · [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) · [`RN_PUSH.md`](./RN_PUSH.md) · [`RN_LINKED_PROFILES.md`](./RN_LINKED_PROFILES.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md)
+Cross-links: [`AR_REVIEW_DEC21.md`](./AR_REVIEW_DEC21.md) · [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md) · [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md) · [`RN_PUSH.md`](./RN_PUSH.md) · [`RN_LINKED_PROFILES.md`](./RN_LINKED_PROFILES.md) · [`IPHONE_DEV_BUILD.md`](./IPHONE_DEV_BUILD.md) · [`RN_RELEASE_STRATEGY.md`](./RN_RELEASE_STRATEGY.md)
 
 ---
 
-## Status board (agent + human)
+## Status board (agent + human) — 2026-12-21
 
 | ID | Focus | Agent status | Human / device | Blocker |
 |----|-------|--------------|----------------|---------|
+| **AR-P0-JWT** | Render native JWT path | **DONE** — Phase 1+2; probe `400 invalid_credentials` | Confirm real prod account `200` | Review/prod credentials (human only) |
 | **AR-P0-1** | Real-device soak (add / A→B→A / delete / logout) | **PLANNED** — concrete steps below | **OPEN** | Needs Dev Build on physical iPhone |
-| **AR-P0-2** | FCM token follows profile switch | **PARTIAL** — Django A→B→A + client sync tests green | **OPEN** | `GoogleService-Info.plist` / `google-services.json` **MISSING** on this machine; delivery unproven |
+| **AR-P0-2** | FCM token follows profile switch | **PARTIAL** — Django A→B→A + client sync tests green | **OPEN** | Device delivery; Mac holds `.rn` Firebase (absent on agent) |
 | **AR-P0-3** | SecureStore / JWT / cache / DM / notif isolation | **PARTIAL** — fence + `queryClient.clear` + CI verify scripts green | **OPEN** | Mid-switch kill / overnight / stale UI need device |
-| **AR-P0-4** | Cap ↔ RN compatibility audit | **DONE (read-only)** — see §4 | — | No Cap-breaking API change found; dual path intentional |
-| **AR-P0-5** | Prod API / Bundle ID / EAS / signing / update path | **DONE (read-only)** — see §5 | **DECISION OPEN** | Live store is Cap `com.wasewase.app`; RN is `.rn` only |
+| **AR-P0-4** | Cap ↔ RN compatibility audit | **DONE (read-only)** — see §4 | — | Dual path intentional; Cap routes untouched |
+| **AR-P0-5** | Prod API / Bundle ID / EAS / signing / update path | **CODE DONE** (#81 variants) | **OPEN** | Production Firebase + EAS Distribution/APNs on Mac |
 | **AR-P0-6** | ASC materials (screenshots, review acct, privacy) | **CHECKLIST READY** — see §6 | **OPEN** | Screenshots / review account / privacy answers not filled |
 
-**Verdict for 12/16 formal submit today:** **NO-GO** until AR-P0-1…3 device rows are checked and AR-P0-5 Bundle ID policy is decided by a human. Agent must not submit.
+**Verdict for formal submit (2026-12-21):** **NO-GO** until device soak (1–3), production signing/Firebase, ASC packet, and real prod JWT login are done. Agent must not submit.
 
 ---
 
@@ -45,16 +47,17 @@ Prerequisite: 「わせわせ Dev」(`com.wasewase.app.rn`) on a **physical** iP
 | 1.8 | Re-login → logout | Session clears; relaunch stays logged out | |
 | 1.9 | Optional: kill app mid-switch | Relaunch requires login (transition recovery) | |
 
-### iPhone — **next single human step** (do only this first)
+### Next single human step (2026-12-21)
 
-> Place Firebase config for `.rn` on your Mac (do not commit secrets):
+> On **Mac** (do only this first — keeps SQLite/FCM):
 >
-> 1. Put `GoogleService-Info.plist` and `google-services.json` under `mobile/config/firebase/` for Bundle ID **`com.wasewase.app.rn`**.
-> 2. Link an APNs Auth Key to that Firebase iOS app.
-> 3. Run: `cd mobile && npm run verify:eas-firebase-archive`
-> 4. Reply here with pass/fail of that verify (no file contents).
+> ```bash
+> bash scripts/mac_resume_iphone_soak.sh
+> ```
 >
-> After that, the next step will be `eas build --profile development --platform ios` (you run it; agent will not).
+> When Metro/API are up, on **iPhone**: open **わせわせ Dev** and login `demo@waseda.jp` / `demo-pass-123`, then continue §1 checklist.
+>
+> If `.rn` Firebase / Dev Build is missing on that Mac, place `GoogleService-Info.plist` (and optional `google-services.json`) under `mobile/config/firebase/` for Bundle ID `com.wasewase.app.rn` (do not commit) and run `npm run verify:eas-firebase-archive` before rebuilding.
 
 ---
 
@@ -129,16 +132,17 @@ Prerequisite: 「わせわせ Dev」(`com.wasewase.app.rn`) on a **physical** iP
 
 | Item | Finding | Severity |
 |------|---------|----------|
-| Live App Store binary | Capacitor `com.wasewase.app` | Keep |
+| Live App Store binary | Capacitor `com.wasewase.app` | Keep until RN binary accepted |
 | RN Bundle ID variants | **Wired** — development `.rn` / production `com.wasewase.app` via [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) | Human: confirm Firebase+signing |
 | EAS `development` | Dev Client, live network ON, mock OFF | OK for soak |
-| EAS `production` | store distribution + formal prod API allowlist | **Do not build until approval**; JWT/flags/signing unconfirmed |
+| EAS `production` | store distribution + formal prod API allowlist | **Do not build until approval**; signing/Firebase prod still open |
+| Render native JWT | **ON** (human, 2026-12-16) — dummy probe OK | Real review-account `200` still open |
 | EAS `submit.production` | Empty stub in `eas.json` | Not configured for Connect |
-| API host allowlist | Blocks production hosts (`wasewase.onrender.com`) unless explicitly redesigned | Blocks accidental prod writes from Dev |
-| Firebase in repo | Intentionally absent; `.easignore` re-includes when present on Mac | Blocks FCM until human places files |
+| API host allowlist | Dev blocks production hosts; production profile pins Render | Blocks accidental prod writes from Dev |
+| Firebase in repo | Intentionally absent; `.easignore` re-includes when present on Mac | Blocks FCM / prod verify until human places files |
 | Signing / APS | `aps-environment: development` in app.config for Dev Builds | Release archive needs distribution entitlement (human/EAS) |
 | OTA | Disabled | Good — no silent prod JS |
-| Update path for existing users | Only Cap binary updates the live listing today | **Decision required:** (A) Cap 2.0 update, (B) new `.rn` listing, (C) RN cutover under `com.wasewase.app` after soak |
+| Update path for existing users | **Policy decided:** update existing listing as `com.wasewase.app` (RN production variant); keep `.rn` for Dev | Cutover after soak + signing |
 
 **Agent will not:** `eas build --profile production`, `eas submit`, Render deploy, or set `DATABASE_URL` to prod.
 
@@ -151,7 +155,7 @@ Fill before any submit approval. Items marked **missing** need human content.
 | Item | Status | Notes |
 |------|--------|-------|
 | App name / subtitle | Partial | Cap live name「わせわせ」; RN Dev name「わせわせ Dev」 |
-| Bundle ID decision | **Missing** | Must choose A/B/C in §5 |
+| Bundle ID decision | **DECIDED** | Update existing `com.wasewase.app`; retain `.rn` for Dev |
 | Version / build | Partial | RN `version: 2.0.0` in app.config; Cap store version is separate |
 | Screenshots (6.7" / 6.5" / 5.5") | **Missing** | Capture from soak build after AR-P0-1 |
 | App Preview video | Optional | — |

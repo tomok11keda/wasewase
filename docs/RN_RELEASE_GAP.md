@@ -22,26 +22,27 @@ Cross-links: [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) · [`RN_MINIMA
 | Decision | Verdict | Why |
 |----------|---------|-----|
 | **(a) RN code on `main`** | **DONE** | #52–#56 + #57/#58/#60 + #75/#76/#78; leaf `0086_alter_user_options`. Feature flags default **OFF**. |
-| **(b) App Store RN cutover** (`com.wasewase.app`) | **NO-GO** | No Dev Build soak attested, no push delivery, Bundle ID still `.rn`, Capacitor remains live. |
+| **(b) App Store RN cutover** (`com.wasewase.app`) | **NO-GO** | Device soak / push / production Firebase+signing / ASC packet still open. Cap remains live. |
 | **(c) Continue Dev Build validation** | **GO** | Use [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md); soak against **local/test** Django only. Include linked-profile switch soak after B/C. |
-| **(d) Render production deploy + migrate** | **HUMAN GATE** | Auto-Deploy OFF; snapshot already taken. Deploy only when ops ready — **not** required to keep validating RN on local API. |
-| **(e) 2026-12-16 App Review submit** | **NO-GO** | See [`AR_REVIEW_READINESS.md`](./AR_REVIEW_READINESS.md) — Render native JWT probe failed; device soak / ASC / EAS signing open. |
+| **(d) Render production deploy + JWT** | **DONE** (2026-12-16) | `7ad6006` live; JWT ON; dummy probe `ROUTE_LIVE_AUTH_REACHED`. Further Render changes need approval. |
+| **(e) Formal App Review submit** | **NO-GO** | See [`AR_REVIEW_DEC21.md`](./AR_REVIEW_DEC21.md) — soak / signing / ASC / real prod login open. |
 
 ---
 
-## 2026-12-16 App Review — P0 blockers
+## App Review — P0 blockers (updated 2026-12-21)
 
-Target: WaseWase 2.0 App Store Review 提出（人間ゲート）。コード統合 #75→#76→#78 は完了。以下が提出直前の残ブロッカー。
+Target: WaseWase 2.0 App Store Review 提出（人間ゲート）。コード #75–#83 と Render JWT は完了。残ブロッカーは主に Mac / iPhone / ASC。
 
-| ID | Gap | Status on `1b2107e` | Exit criteria | Owner |
+| ID | Gap | Status on `7ad6006` | Exit criteria | Owner |
 |----|-----|---------------------|---------------|-------|
-| ~~AR-P0-LP~~ | Linked profiles A/B/C on `main` | **CLOSED** — #75/#76/#78 merge commits | — | — |
+| ~~AR-P0-LP~~ | Linked profiles A/B/C on `main` | **CLOSED** — #75/#76/#78 | — | — |
+| ~~AR-P0-JWT-API~~ | Render native JWT reachability | **CLOSED** — Phase 1+2; probe 400 | Real account 200 still human | — |
 | AR-P0-1 | **Real-device Dev Build soak**（含: 2プロフィール切替） | **PLANNED** — [`AR_P0_DEC16.md`](./AR_P0_DEC16.md) §1; device rows empty | Fill §1 checklist on EAS Dev Build `.rn` | Human + Mac |
-| AR-P0-2 | **Push delivery (FCM on device)** | **PARTIAL** — A→B→A Django + client sync CI green; **Google Services 未配置**; delivery unproven | Place `.rn` Firebase → Dev Build → §2 receive+tap | Human |
-| AR-P0-3 | **SecureStore / profile-session soak** | **PARTIAL** — fence/clear/CI green; device soak open | §3 kill/overnight/401 on Dev Build | Human |
-| AR-P0-4 | **Cap ↔ RN compatibility + review packet** | **AUDIT DONE** (compat); ASC packet still open | Bundle ID decision + screenshots + review account — §4/§6 | Human |
-| AR-P0-5 | **Bundle ID / EAS / Cap parallel / update path** | **AUDIT DONE** — live Cap kept; RN hard-coded `.rn`; prod EAS live-network OFF | Explicit A/B/C policy in [`AR_P0_DEC16.md`](./AR_P0_DEC16.md) §5 | Human |
-| AR-P0-6 | **ASC materials + prod API readiness** | **CHECKLIST READY**; content missing | Fill §6; Render only if review binary needs prod | Human |
+| AR-P0-2 | **Push delivery (FCM on device)** | **PARTIAL** — CI green; agent lacks Firebase files | Place `.rn` Firebase → Dev Build → §2 receive+tap | Human |
+| AR-P0-3 | **SecureStore / profile-session soak** | **PARTIAL** — fence/clear/CI green; device open | §3 kill/overnight/401 on Dev Build | Human |
+| AR-P0-4 | **Cap ↔ RN compatibility** | **AUDIT DONE** | — | — |
+| AR-P0-5 | **EAS production signing + Firebase prod** | **CODE DONE** (#81); Mac unverified | `verify:release-variant` production + `eas credentials` | Human + Mac |
+| AR-P0-6 | **ASC materials + review account** | **CHECKLIST READY**; content missing | Screenshots / Privacy / notes / prod review login | Human |
 
 **Explicit non-goals until human approval:** production `DATABASE_URL`, Render migrate/deploy, EAS production build, App Store Connect submit.
 

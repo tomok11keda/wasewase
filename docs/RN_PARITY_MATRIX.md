@@ -1,6 +1,6 @@
 # WaseWase 2.0 — Feature Parity Matrix
 
-Tip: `main` @ `dbd2e3e` (Formal L1–L4 landed). See also [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md) · [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md).
+Tip: `main` @ `7ad6006` (Formal L1–L4 + profiles + release variants + JWT canary). See also [`RN_RELEASE_GAP.md`](./RN_RELEASE_GAP.md) · [`AR_REVIEW_DEC21.md`](./AR_REVIEW_DEC21.md) · [`RN_MINIMAL_VERIFY.md`](./RN_MINIMAL_VERIFY.md).
 
 | Area | Feature | RN status | Missing |
 |------|---------|-----------|---------|

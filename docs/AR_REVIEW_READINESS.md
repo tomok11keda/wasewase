@@ -1,23 +1,23 @@
 # App Review readiness snapshot（post-#81）
 
-Accuracy: **`main` @ `78e7cff`**. Agent VM read-only checks on 2026-12-14.  
-No EAS production build / App Store submit / Render deploy / prod DB mutation performed.
+Accuracy: historical 2026-12-14 snapshot; **superseded for submit status by [`AR_REVIEW_DEC21.md`](./AR_REVIEW_DEC21.md)** (`main` @ `7ad6006`).  
+No EAS production build / App Store submit / prod DB mutation from agents.
 
-Cross-links: [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) · [`AR_P0_DEC16.md`](./AR_P0_DEC16.md) · [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md)
+Cross-links: [`AR_REVIEW_DEC21.md`](./AR_REVIEW_DEC21.md) · [`RN_RELEASE_VARIANTS.md`](./RN_RELEASE_VARIANTS.md) · [`AR_P0_DEC16.md`](./AR_P0_DEC16.md) · [`RN_DEVICE_VERIFY_ONCE.md`](./RN_DEVICE_VERIFY_ONCE.md)
 
 ---
 
-## Verdict
+## Verdict (updated 2026-12-21)
 
 | Gate | Result |
 |------|--------|
 | Release-variant **code** on main | **GO** (#81) |
-| Development `verify:release-variant` | **GO** (Firebase optional) |
+| Development `verify:release-variant` | **GO** (Firebase optional on agent) |
 | Production `verify:release-variant` on agent | **NO-GO** — production plist absent on this VM |
 | EAS Apple Distribution / APNs mapping | **UNCONFIRMED** — `eas` not logged in on agent |
-| Production JWT usable on Render | **NO-GO (blocker)** — BrowseModeGate undeployed allowlist; see [`NATIVE_JWT_RENDER_401.md`](./NATIVE_JWT_RENDER_401.md) |
+| Production JWT usable on Render | **GO** — Phase 1+2 done; dummy probe `400 invalid_credentials` |
 | Local iPhone soak environment on agent | **STOPPED** — sqlite preserved; Mac restart required |
-| **Formal App Review submit** | **NO-GO** |
+| **Formal App Review submit** | **NO-GO** — see Dec 21 P0 list |
 
 ---
 
@@ -80,12 +80,10 @@ Host probed: `https://wasewase.onrender.com` (Cap WebView origin).
 | `GET /api/v1/me/` | 200 `authenticated:false` | API up; SPA flags present |
 | `GET /app/` → login | 200 SPA | Cap path live |
 | `POST /api/v1/auth/login/` | 403 `csrf_failed` | SPA cookie login route exists |
-| `POST /api/v1/native/auth/login/` | 401 `authentication_required` | **Root cause:** live `BrowseModeGate` lacks `/api/v1/native` allowlist (pre-`bc40975` deploy). View never runs. Details: [`NATIVE_JWT_RENDER_401.md`](./NATIVE_JWT_RENDER_401.md) |
+| `POST /api/v1/native/auth/login/` | **Was** 401 gate on 2026-12-14; **now** 400 `invalid_credentials` after Phase 1+2 | See [`NATIVE_JWT_RENDER_401.md`](./NATIVE_JWT_RENDER_401.md) + [`AR_REVIEW_DEC21.md`](./AR_REVIEW_DEC21.md) |
 | `wasewase.com` | DNS fail from agent | Not used as API base |
 
-Code default: `WASE_NATIVE_JWT_AUTH_ENABLED=False`. Enabling requires **human Render env change** (out of scope until approval).
-
-**Implication:** RN `eas` production profile points at Render, but **store RN binary cannot log in against current live API** until Render ships native auth URLs + JWT flag. Cap SPA remains the live client.
+**Update (2026-12-16):** Human deployed `7ad6006` and set JWT ON. Dummy probe reaches auth. Real prod account `200` still human-only.
 
 ---
 
@@ -158,8 +156,9 @@ Demo: `demo@waseda.jp` / `demo-pass-123` against **local** Django only.
 
 ## Blockers for formal App Review (RN store update)
 
-1. **Render does not currently accept native JWT login** (probe) — needs approved deploy + `WASE_NATIVE_JWT_AUTH_ENABLED`
+1. ~~Render native JWT~~ **CLOSED** (Phase 1+2)
 2. **Production Firebase on build machine** + `verify:release-variant` production OK
 3. **EAS store credentials / APNs production** confirmed on Mac
 4. **Device soak** AR-P0-1…3 on `.rn` Dev Build (local API)
-5. **ASC packet** screenshots + review account + privacy
+5. **ASC packet** screenshots + review account + privacy + Review Notes
+6. **Real prod / review-account JWT login `200`** (human)
